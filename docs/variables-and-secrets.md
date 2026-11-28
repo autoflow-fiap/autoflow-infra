@@ -64,6 +64,8 @@ adicional e não substitui Required reviewers nem a aprovação nativa do Enviro
 | `cluster_endpoint_public_access_cidrs` | Opcional; default definido em `infra/vars.tf`; validação exige CIDR se endpoint público habilitado | CIDR permanente inicial do endpoint. Revise e restrinja ao operador autorizado; o workflow gerencia o CIDR temporário do runner e preserva os CIDRs preexistentes ao limpar o lease. |
 | `create_nat_gateway`, `create_operator_access_entry` | Opcionais; `true`, `true` | Controlam criação de recursos. |
 
+O root de VPC/EKS associa um Gateway VPC Endpoint para DynamoDB à route table das subnets privadas. Assim, a Lambda e os workloads privados alcançam o DynamoDB sem depender da rota NAT; o acesso continua sujeito às permissões IAM da role chamadora. A Lambda também precisa permitir saída HTTPS no Security Group, como faz o `lambda_security_group` exportado por `autoflow-db`.
+
 Para descoberta local no PowerShell, configure primeiro `AWS_PROFILE`, `AWS_REGION` e `AWS_EXPECTED_ACCOUNT_ID` e use o nome de cluster correspondente ao ambiente:
 
 ```powershell
