@@ -5,6 +5,8 @@ gateway encaminha o login à Lambda e o tráfego da aplicação a um ALB interno
 
 ## Responsabilidade e arquitetura
 
+As [regras funcionais oficiais da Fase 4](https://github.com/autoflow-fiap/autoflow/blob/develop/docs/requisitos-funcionais-fase-4.md) registram o reaproveitamento da infraestrutura da Fase 3 onde compatível. A [ADR-009](https://github.com/autoflow-fiap/autoflow/blob/develop/docs/adr/ADR-009-persistencia-integracao-pagamento.md) mantém as tecnologias condicionadas à validação posterior. Esta documentação descreve configuração versionada; não confirma recursos AWS ativos nem autorização de provisionamento ou deploy.
+
 | Root Terraform | Responsabilidade | Dependências principais |
 |---|---|---|
 | `infra/` | VPC, subnets, Security Groups, EKS e node group | Bootstrap do bucket de State |

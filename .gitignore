@@ -2,6 +2,9 @@
 .terraform/
 /.idea/
 .idea
+/.agent/
+/.agents/
+/specs/
 
 # .tfstate files
 *.tfstate*
@@ -26,6 +29,7 @@ infra/eks-access-imports.auto.tf
 credentials
 .aws/
 __pycache__/
+*.py[cod]
 .contract-autoflow/
 
 # Ignore override files as they are usually used to override resources locally and so
