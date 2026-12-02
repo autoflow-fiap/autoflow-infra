@@ -22,7 +22,7 @@ o modelo relacional está no [diagrama ER](https://github.com/autoflow-fiap/auto
 flowchart LR
   Browser[Navegador] -->|HTTPS| API[API Gateway HTTP API v2]
   API -->|POST /auth/login — AWS_PROXY| Lambda[Lambda de autenticação]
-  Lambda --> RDS[(RDS PostgreSQL)]
+  Lambda -->|consulta por HMAC| Credenciais[(DynamoDB de credenciais)]
   API -->|HTTP_PROXY — VPC Link| ALB[ALB interno]
   ALB --> EKS[EKS: Nginx/Angular e Spring Boot]
   EKS --> RDS
