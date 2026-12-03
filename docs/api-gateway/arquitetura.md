@@ -1,7 +1,6 @@
 # Arquitetura final: AutoFlow com Amazon API Gateway
 
-Esta página descreve a arquitetura gerenciada pelos roots Terraform e os fluxos implementados nos quatro repositórios.
-As decisões estão em [ADR-001](adr-001-api-gateway.md); os detalhes técnicos, na [RFC](rfc-api-gateway.md).
+Esta página descreve a arquitetura gerenciada pelos roots Terraform e os fluxos implementados nos quatro repositórios originais da baseline da Fase 3. Ela não representa a arquitetura-alvo nem a fundação local da Fase 4; consulte a [documentação-alvo da Fase 4](https://github.com/autoflow-fiap/autoflow/blob/docs/fase-4-planejamento/docs/diagramas/fase-4/README.md). As decisões desta página estão em [ADR-001](adr-001-api-gateway.md); os detalhes técnicos, na [RFC](rfc-api-gateway.md).
 
 ## Decisão
 
