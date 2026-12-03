@@ -1,7 +1,6 @@
 # Arquitetura final: AutoFlow com Amazon API Gateway
 
-Esta página descreve a arquitetura gerenciada pelos roots Terraform e os fluxos implementados nos quatro repositórios.
-As decisões estão em [ADR-001](adr-001-api-gateway.md); os detalhes técnicos, na [RFC](rfc-api-gateway.md).
+Esta página descreve a arquitetura gerenciada pelos roots Terraform e os fluxos implementados nos quatro repositórios originais da baseline da Fase 3. Ela não representa a arquitetura-alvo nem a fundação local da Fase 4; consulte a [documentação-alvo da Fase 4](https://github.com/autoflow-fiap/autoflow/blob/docs/fase-4-planejamento/docs/diagramas/fase-4/README.md). As decisões desta página estão em [ADR-001](adr-001-api-gateway.md); os detalhes técnicos, na [RFC](rfc-api-gateway.md).
 
 ## Decisão
 
@@ -9,7 +8,7 @@ As decisões estão em [ADR-001](adr-001-api-gateway.md); os detalhes técnicos,
 2. `POST /auth/login` usa integração nativa `AWS_PROXY`, payload `2.0`, para a Lambda existente. A permissão `lambda:InvokeFunction` é restrita à conta e à rota.
 3. Rotas de negócio e frontend usam integração `HTTP_PROXY` pelo VPC Link v2 para listeners de um ALB interno.
 4. O ALB encaminha aos NodePorts `30081` (Spring Boot) e `30080` (Nginx/Angular), que seguem para Services e Pods do EKS.
-5. Lambda e backend acessam o RDS PostgreSQL privado. O JWT HS256 emitido pela Lambda é validado pelo backend; perfis e estado do cliente são verificados no domínio. A HTTP API não declara JWT authorizer.
+5. A Lambda consulta credenciais no DynamoDB por chave HMAC; o backend usa o RDS PostgreSQL privado para dados de negócio e revalida identidade/perfil. O JWT HS256 emitido pela Lambda é validado pelo backend; a HTTP API não declara JWT authorizer. Embora a configuração de rede associe à Lambda um Security Group relacionado ao RDS, o handler versionado não consulta esse banco.
 
 ## C4 — contexto
 
@@ -19,7 +18,7 @@ flowchart LR
   API -->|Login AWS_PROXY| L[Lambda de autenticação]
   API -->|VPC Link → ALB interno| APP[Frontend Angular e backend Spring Boot no EKS]
   APP -->|PostgreSQL| DB[(RDS PostgreSQL)]
-  L -->|PostgreSQL| DB
+  L -->|consulta por HMAC| Credenciais[(DynamoDB de credenciais)]
 ```
 
 ## C4 — contêineres
@@ -32,7 +31,7 @@ flowchart LR
   ALB --> FE[NodePort 30080 / Nginx Angular]
   ALB --> BE[NodePort 30081 / Spring Boot]
   FE --> SPA[Bundles Angular]
-  L --> DB[(RDS PostgreSQL privado)]
+  L -->|GetItem por chave HMAC| Credenciais[(DynamoDB de credenciais)]
   BE --> DB
 ```
 
@@ -61,7 +60,7 @@ flowchart LR
   subgraph AUTH[Autenticação serverless]
     LAMBDA[Lambda Python 3.12]
     VALIDATE[Normalizar CPF/CNPJ e validar senha]
-    LOOKUP[Consultar usuário e estado do cliente]
+    LOOKUP[Buscar credencial por chave HMAC e validar status]
     ISSUE[Emitir JWT HS256]
     LAMBDA --> VALIDATE --> LOOKUP --> ISSUE
   end
@@ -78,6 +77,7 @@ flowchart LR
   end
 
   DB[(RDS PostgreSQL privado)]
+  Credenciais[(DynamoDB de credenciais)]
 
   subgraph OBS[Telemetria New Relic declarada, quando habilitada]
     K8S[Integração Kubernetes e Fluent Bit]
@@ -96,7 +96,7 @@ flowchart LR
   ALB -->|listener 8081 para NodePort 30081| FILTER
   NGINX -->|HTML, JavaScript e CSS| Browser
   ADAPTERS -->|consultas e gravações| DB
-  LOOKUP -->|consulta de credenciais e status| DB
+  LOOKUP -->|GetItem por chave HMAC| Credenciais
   EKS -.->|métricas e logs, se habilitada| K8S
   BACKEND -.->|APM e eventos, se habilitados| APM
   SYNTH -.->|verifica URL configurada| API
@@ -113,13 +113,14 @@ sequenceDiagram
   actor Cliente
   participant GW as API Gateway HTTP API
   participant L as Lambda de autenticação
-  participant DB as RDS PostgreSQL
+  participant Cred as DynamoDB de credenciais
   participant FE as Frontend Angular
   Cliente->>FE: Informar CPF/CNPJ e senha
   FE->>GW: POST /auth/login {cpf_cnpj, senha}
   GW->>L: AWS_PROXY, payload 2.0
-  L->>DB: Consultar usuário/cliente e validar senha/status
-  DB-->>L: Registro e resultado da validação
+  L->>Cred: GetItem pela chave HMAC do CPF/CNPJ
+  Cred-->>L: Item de credencial ou ausência
+  L->>L: Confere BCrypt, exige status ACTIVE e emite JWT HS256
   L-->>GW: HTTP 200 + JWT HS256 ou HTTP 400/401/500 sem token
   GW-->>FE: Resposta JSON de sucesso ou erro
 ```
@@ -178,7 +179,7 @@ flowchart TB
       Link -->|listeners HTTP 8080/8081| ALB[ALB interno]
       ALB --> TG[Target Groups]
       Lambda[Lambda de autenticação]
-      Lambda -->|PostgreSQL 5432| RDS[(RDS PostgreSQL)]
+      Lambda -.->|SG/5432 declarados; sem consulta no handler| RDS[(RDS PostgreSQL)]
       Apps -->|PostgreSQL 5432| RDS
     end
     subgraph Publicas[Subnets públicas]
@@ -198,7 +199,7 @@ flowchart TB
   DbSG -. associado .-> RDS
 ```
 
-Terraform declara três subnets públicas e três privadas distribuídas em três AZs. O plano de controle do EKS usa subnets dos dois tipos, mas o recurso `aws_eks_node_group` seleciona as subnets públicas. O VPC Link, ALB interno, Lambda e RDS usam subnets privadas. Embora os nodes estejam em subnets públicas, o SG dos nodes aceita as portas 30080/30081 somente do SG do ALB; não há exposição direta dos NodePorts declarada. O SG do ALB permite o SG do VPC Link nos listeners 8080/8081 e saída ao SG dos nodes; o SG do RDS permite PostgreSQL às origens configuradas no root do banco. O tráfego privado VPC Link–ALB usa HTTP; TLS termina no endpoint gerenciado do API Gateway. O [runbook](runbook.md) descreve os passos de provisionamento e validação.
+Terraform declara três subnets públicas e três privadas distribuídas em três AZs. O plano de controle do EKS usa subnets dos dois tipos, mas o recurso `aws_eks_node_group` seleciona as subnets públicas. O VPC Link, ALB interno, Lambda e RDS usam subnets privadas. Embora os nodes estejam em subnets públicas, o SG dos nodes aceita as portas 30080/30081 somente do SG do ALB; não há exposição direta dos NodePorts declarada. O SG do ALB permite o SG do VPC Link nos listeners 8080/8081 e saída ao SG dos nodes; o SG do RDS permite PostgreSQL às origens configuradas no root do banco, incluindo a associação de rede declarada para a Lambda. Isso não demonstra que o handler use o RDS: a busca de credenciais versionada ocorre no DynamoDB. O tráfego privado VPC Link–ALB usa HTTP; TLS termina no endpoint gerenciado do API Gateway. O [runbook](runbook.md) descreve os passos de provisionamento e validação.
 
 ## Rotas e autorização
 
