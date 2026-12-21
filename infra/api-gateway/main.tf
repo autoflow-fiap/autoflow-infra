@@ -81,6 +81,46 @@ resource "aws_apigatewayv2_route" "backend" {
   route_key = each.key
   target    = "integrations/${aws_apigatewayv2_integration.backend[each.value].id}"
 }
+resource "aws_apigatewayv2_integration" "billing" {
+  for_each               = local.billing_paths
+  api_id                 = aws_apigatewayv2_api.this.id
+  integration_type       = "HTTP_PROXY"
+  integration_method     = "ANY"
+  integration_uri        = module.private_eks.listener_arns["billing"]
+  connection_type        = "VPC_LINK"
+  connection_id          = module.private_eks.vpc_link_id
+  payload_format_version = "1.0"
+  timeout_milliseconds   = 29000
+  request_parameters = {
+    "overwrite:path" = join("/", [for part in split("/", each.key) : startswith(part, "{") ? "$${request.path.${trim(part, "{}")}}" : part])
+  }
+}
+resource "aws_apigatewayv2_route" "billing" {
+  for_each  = local.billing_routes
+  api_id    = aws_apigatewayv2_api.this.id
+  route_key = each.key
+  target    = "integrations/${aws_apigatewayv2_integration.billing[each.value].id}"
+}
+resource "aws_apigatewayv2_integration" "execucao" {
+  for_each               = local.execucao_paths
+  api_id                 = aws_apigatewayv2_api.this.id
+  integration_type       = "HTTP_PROXY"
+  integration_method     = "ANY"
+  integration_uri        = module.private_eks.listener_arns["execucao"]
+  connection_type        = "VPC_LINK"
+  connection_id          = module.private_eks.vpc_link_id
+  payload_format_version = "1.0"
+  timeout_milliseconds   = 29000
+  request_parameters = {
+    "overwrite:path" = join("/", [for part in split("/", each.key) : startswith(part, "{") ? "$${request.path.${trim(part, "{}")}}" : part])
+  }
+}
+resource "aws_apigatewayv2_route" "execucao" {
+  for_each  = local.execucao_routes
+  api_id    = aws_apigatewayv2_api.this.id
+  route_key = each.key
+  target    = "integrations/${aws_apigatewayv2_integration.execucao[each.value].id}"
+}
 resource "aws_apigatewayv2_integration" "frontend" {
   api_id                 = aws_apigatewayv2_api.this.id
   integration_type       = "HTTP_PROXY"

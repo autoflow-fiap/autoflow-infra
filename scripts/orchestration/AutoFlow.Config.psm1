@@ -140,7 +140,7 @@ function Get-AutoFlowQueryPlan {
             [void]$queries.Add("GET /repos/$($repository.FullName)/actions/workflows")
             [void]$queries.Add("GET /repos/$($repository.FullName)/actions/workflows/{workflow_id}/runs?branch=$branch")
             [void]$queries.Add("GET /repos/$($repository.FullName)/actions/runs/{run_id}/jobs")
-            [void]$queries.Add("GET /repos/$($repository.FullName)/actions/runs/{run_id}/pending_deployments (when run/job status is waiting)")
+            [void]$queries.Add("GET /repos/$($repository.FullName)/actions/runs/{run_id}/PENDENTE_deployments (when run/job status is waiting)")
         }
         if ($Action -eq 'validate' -or $Action -eq 'report') {
             [void]$queries.Add("GET /repos/$($repository.FullName)/environments (inventory for confirmed absence)")

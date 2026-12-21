@@ -13,8 +13,12 @@ locals {
   services = {
     # O health agregado também inclui mail; use o readiness group alinhado ao
     # probe Kubernetes, que verifica disponibilidade efetiva do serviço.
-    backend  = { port = 30081, listener = 8081, health = "/actuator/health/readiness" }
-    frontend = { port = 30080, listener = 8080, health = "/" }
+    backend  = { port = 30081, listener = 8081, health = "/actuator/health/readiness", prefix = "afbe-" }
+    frontend = { port = 30080, listener = 8080, health = "/", prefix = "affe-" }
+    # Billing expõe o NodePort pelo Service autoflow-billing-gateway (repositório autoflow-billing).
+    billing = { port = 30082, listener = 8082, health = "/actuator/health/readiness", prefix = "afbi-" }
+    # Execution expõe o NodePort pelo Service autoflow-execucao-gateway (repositório autoflow-execucao).
+    execucao = { port = 30083, listener = 8083, health = "/actuator/health/readiness", prefix = "afex-" }
   }
   attachments = { for pair in setproduct(var.autoscaling_groups, keys(local.services)) : "${pair[0]}-${pair[1]}" => { asg = pair[0], service = pair[1] } }
 }
@@ -78,7 +82,7 @@ resource "aws_lb" "this" {
 }
 resource "aws_lb_target_group" "this" {
   for_each    = local.services
-  name_prefix = each.key == "backend" ? "afbe-" : "affe-"
+  name_prefix = each.value.prefix
   port        = each.value.port
   protocol    = "HTTP"
   target_type = "instance"

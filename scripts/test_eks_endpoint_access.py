@@ -22,7 +22,7 @@ class FakeAws:
         self.calls = []
         self.fail_update = False
         self.fail_after_update = False
-        self.pending_updates = []
+        self.PENDENTE_updates = []
 
     def __call__(self, *args):
         self.calls.append(args)
@@ -39,7 +39,7 @@ class FakeAws:
         if args[1] == "describe-update":
             return {"update": {"status": "Successful"}}
         if args[1] == "list-updates":
-            return {"updateIds": list(self.pending_updates)}
+            return {"updateIds": list(self.PENDENTE_updates)}
         raise AssertionError(args)
 
 
@@ -122,7 +122,7 @@ class EndpointAccessTests(unittest.TestCase):
     @patch("eks_endpoint_access.time.sleep")
     def test_cleanup_waits_for_in_progress_update_before_requesting_restoration(self, _sleep):
         aws = FakeAws({"189.6.8.245/32", "198.51.100.7/32"})
-        aws.pending_updates = ["existing-update"]
+        aws.PENDENTE_updates = ["existing-update"]
         cleanup(aws, "eks-autoflow", "us-east-1", {
             "temporary_cidr": "198.51.100.7/32", "original_cidrs": ["189.6.8.245/32"]
         })

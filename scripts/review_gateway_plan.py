@@ -129,13 +129,13 @@ def review(plan, expected_account, allow_destructive=False):
             if after.get("cidr_ipv4") or after.get("cidr_ipv6") or after.get("prefix_list_id"):
                 raise RuntimeError(f"Regra ingress ampla ou pública no plan: {address}")
             if (not after.get("referenced_security_group_id")
-                    and not (item["change"].get("after_unknown") or {}).get("referenced_security_group_id")):
+                    and not (item["change"].get("after_DESCONHECIDO") or {}).get("referenced_security_group_id")):
                 raise RuntimeError(f"Regra ingress sem origem restrita por SG: {address}")
         if item["type"] == "aws_vpc_security_group_egress_rule":
             if after.get("cidr_ipv4") or after.get("cidr_ipv6") or after.get("prefix_list_id"):
                 raise RuntimeError(f"Regra egress ampla ou pública no plan: {address}")
             if (not after.get("referenced_security_group_id")
-                    and not (item["change"].get("after_unknown") or {}).get("referenced_security_group_id")):
+                    and not (item["change"].get("after_DESCONHECIDO") or {}).get("referenced_security_group_id")):
                 raise RuntimeError(f"Regra egress sem destino restrito por SG: {address}")
             ports = (after.get("from_port"), after.get("to_port"))
             expected_ports = {
@@ -177,7 +177,7 @@ def review(plan, expected_account, allow_destructive=False):
             or permission.get("action") != "lambda:InvokeFunction"
             or permission.get("source_account") != expected_account
             or (not permission.get("source_arn")
-                and not (next(item for item in changes if item["address"] == "aws_lambda_permission.login")["change"].get("after_unknown") or {}).get("source_arn"))):
+                and not (next(item for item in changes if item["address"] == "aws_lambda_permission.login")["change"].get("after_DESCONHECIDO") or {}).get("source_arn"))):
         raise RuntimeError("Permissão Lambda ausente ou fora do escopo de conta/API.")
 
     stage = resources["aws_apigatewayv2_stage.this"]

@@ -89,7 +89,7 @@ def diagnose(cluster: str, nodegroup: str, region: str) -> dict[str, Any]:
         running_ids = set()
     node_data = run_json(["kubectl", "get", "nodes", "-o", "json"])
     return {
-        "nodegroup_status": nodegroup_data.get("status", "unknown"),
+        "nodegroup_status": nodegroup_data.get("status", "DESCONHECIDO"),
         "comparison": compare_instances(
             running_ids,
             node_data.get("items", []),

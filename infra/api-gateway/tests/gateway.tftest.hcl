@@ -78,6 +78,36 @@ run "contratos_e_isolamento" {
     error_message = "Logs não podem incluir path real ou IP."
   }
 }
+run "decisao_de_orcamento_roteada_ao_billing" {
+  command = plan
+  assert {
+    condition     = contains(keys(aws_apigatewayv2_route.billing), "POST /api/orcamentos/{orcamentoId}/aprovar") && contains(keys(aws_apigatewayv2_route.billing), "GET /api/public/orcamentos/{orcamentoId}/pdf")
+    error_message = "Decisão e PDF de orçamento devem seguir para o Billing."
+  }
+  assert {
+    condition     = length(setintersection(keys(aws_apigatewayv2_route.billing), keys(aws_apigatewayv2_route.backend))) == 0
+    error_message = "Uma rota não pode apontar para Atendimento e Billing ao mesmo tempo."
+  }
+  assert {
+    condition     = aws_apigatewayv2_integration.billing["/orcamentos/{orcamentoId}/aprovar"].request_parameters["overwrite:path"] == "/orcamentos/$${request.path.orcamentoId}/aprovar"
+    error_message = "O prefixo /api deve ser removido preservando os parâmetros."
+  }
+}
+run "execucao_roteada_ao_servico_proprio" {
+  command = plan
+  assert {
+    condition     = contains(keys(aws_apigatewayv2_route.execucao), "PATCH /api/execucao/ordens-servico/{ordemServicoId}/diagnostico/laudo") && contains(keys(aws_apigatewayv2_route.execucao), "POST /api/execucao/ordens-servico/{ordemServicoId}/reparos-adicionais")
+    error_message = "Rotas de execução devem seguir para o Execution."
+  }
+  assert {
+    condition     = length(setintersection(keys(aws_apigatewayv2_route.execucao), setunion(keys(aws_apigatewayv2_route.backend), keys(aws_apigatewayv2_route.billing)))) == 0
+    error_message = "Uma rota não pode apontar para mais de um serviço."
+  }
+  assert {
+    condition     = aws_apigatewayv2_integration.execucao["/execucao/ordens-servico/{ordemServicoId}/mecanico"].request_parameters["overwrite:path"] == "/execucao/ordens-servico/$${request.path.ordemServicoId}/mecanico"
+    error_message = "O prefixo /api deve ser removido preservando os parâmetros."
+  }
+}
 run "metricas_detalhadas_aprovadas" {
   command = plan
   variables { enable_detailed_gateway_metrics = true }

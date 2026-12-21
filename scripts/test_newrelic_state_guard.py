@@ -71,7 +71,7 @@ class NewRelicStateGuardTests(unittest.TestCase):
             self.assertEqual(state_addresses(str(state)), set())
             check_states(None, str(state), "absent", "absent")
 
-    def test_partially_applied_objects_match_inventory_while_failed_alerts_remain_pending(self):
+    def test_partially_applied_objects_match_inventory_while_failed_alerts_remain_PENDENTE(self):
         with tempfile.TemporaryDirectory() as directory:
             state = Path(directory) / "new.json"
             populated = [
@@ -122,13 +122,13 @@ class NewRelicStateGuardTests(unittest.TestCase):
             self.assertIn("dashboard", str(caught.exception))
             self.assertNotIn("sensitive-remote-id", str(caught.exception))
 
-    def test_reconciliation_approval_allows_differences_but_not_unknown_inventory(self):
+    def test_reconciliation_approval_allows_differences_but_not_DESCONHECIDO_inventory(self):
         with tempfile.TemporaryDirectory() as directory:
             state = Path(directory) / "new.json"
             write_state(state, [{"address": "newrelic_one_dashboard.autoflow[0]", "mode": "managed"}])
             check_states(None, str(state), "absent", "absent", allow_reconciliation=True)
             with self.assertRaisesRegex(StateGuardError, "inconclusivo"):
-                check_states(None, str(state), "unknown", "absent", allow_reconciliation=True)
+                check_states(None, str(state), "DESCONHECIDO", "absent", allow_reconciliation=True)
 
     def test_same_resource_in_both_states_blocks(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -160,7 +160,7 @@ class NewRelicStateGuardTests(unittest.TestCase):
             with self.assertRaisesRegex(StateGuardError, "Categorias New Relic remotas"):
                 check_states(None, str(new), "absent", "present")
             with self.assertRaisesRegex(StateGuardError, "inconclusivo"):
-                check_states(None, str(new), "unknown", "absent")
+                check_states(None, str(new), "DESCONHECIDO", "absent")
 
     def test_unrelated_state_objects_do_not_count_as_newrelic(self):
         with tempfile.TemporaryDirectory() as directory:

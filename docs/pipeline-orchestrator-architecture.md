@@ -27,7 +27,7 @@ Não existe aresta de escrita para GitHub ou AWS. Não há etapa Terraform, cham
 |---|---|
 | `AutoFlow.Config.psm1` | Allowlist fixa dos quatro repositórios, mapeamento de `homolog`/`production`, variáveis e associação dos seis roots. |
 | `AutoFlow.GitHub.psm1` | Chamadas GitHub somente GET via `gh`, paginação, validação de payloads, classificação de erros e parsing de workflows/runs/jobs. |
-| `AutoFlow.Validation.psm1` | Consulta ambos os Environments, protege o significado de `UNKNOWN`/`ACCESS_DENIED` e monta contrato de State sem reimplementar as regras Python. |
+| `AutoFlow.Validation.psm1` | Consulta ambos os Environments, protege o significado de `DESCONHECIDO`/`ACCESS_DENIED` e monta contrato de State sem reimplementar as regras Python. |
 | `AutoFlow.Reporting.psm1` | Saída humana, relatório agregado, recomendações manuais e exportação local redigida. |
 | `Invoke-AutoFlowPipeline.ps1` | Validação de parâmetros, dry-run e seleção de ação. |
 | `tests/AutoFlow.Orchestration.Tests.ps1` | Testes Pester com transportes simulados, sem rede e sem AWS. |
@@ -55,7 +55,7 @@ As respostas HTTP são analisadas em conjunto com status e conteúdo. Um comando
 
 Uma falha de autorização, rate limit, timeout, endpoint indisponível, resposta malformada ou dado insuficiente não vira ausência de configuração nem aprovação implícita. Os códigos de saída são `0` sucesso, `1` inconsistência confirmada, `2` argumentos/opções inválidos e `3` erro/indisponibilidade/estado desconhecido.
 
-O status do GitHub Actions preserva o status da execução (`queued`, `in_progress`, `waiting`, `completed`) e a conclusão (`failure`, `cancelled`, `skipped`, `success` ou valor retornado). Conclusão nula permanece não informada. Quando run/job está `waiting`, a API GET `pending_deployments` pode confirmar o Environment pendente e metadados de reviewer; o orquestrador não consulta identidades nem aprova.
+O status do GitHub Actions preserva o status da execução (`queued`, `in_progress`, `waiting`, `completed`) e a conclusão (`failure`, `cancelled`, `skipped`, `success` ou valor retornado). Conclusão nula permanece não informada. Quando run/job está `waiting`, a API GET `PENDENTE_deployments` pode confirmar o Environment pendente e metadados de reviewer; o orquestrador não consulta identidades nem aprova.
 
 ## Dados e segredo
 

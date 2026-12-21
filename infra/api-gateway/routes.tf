@@ -36,21 +36,45 @@ locals {
     "/ordens-servico/{numeroOs}/servicos/{servicoId}/finalizar"         = ["PATCH"]
     "/ordens-servico/{numeroOs}/entregar"                               = ["PATCH"]
     "/ordens-servico/{numeroOs}/reparos-adicionais"                     = ["POST"]
-    "/orcamentos"                                                       = ["GET"]
-    "/orcamentos/{orcamentoId}"                                         = ["GET"]
-    "/orcamentos/{orcamentoId}/pdf"                                     = ["GET"]
-    "/orcamentos/{orcamentoId}/aprovar"                                 = ["POST"]
-    "/orcamentos/{orcamentoId}/recusar"                                 = ["POST"]
     "/public/ordens-servico/acompanhamento"                             = ["GET"]
-    "/public/orcamentos/{orcamentoId}"                                  = ["GET"]
-    "/public/orcamentos/{orcamentoId}/pdf"                              = ["GET"]
-    "/public/orcamentos/{orcamentoId}/aprovar"                          = ["POST"]
-    "/public/orcamentos/{orcamentoId}/recusar"                          = ["POST"]
     "/public/orcamentos/{orcamentoId}/pdf/acompanhamento"               = ["GET"]
     "/public/orcamentos/{orcamentoId}/aprovar/acompanhamento"           = ["POST"]
   }
+  # Doc 02: decisão do cliente e PDF seguem SPA → Gateway → Billing. As rotas
+  # /acompanhamento dependem do token de OS e permanecem no Atendimento.
+  billing_methods = {
+    "/orcamentos"                              = ["GET"]
+    "/orcamentos/{orcamentoId}"                = ["GET"]
+    "/orcamentos/{orcamentoId}/pdf"            = ["GET"]
+    "/orcamentos/{orcamentoId}/aprovar"        = ["POST"]
+    "/orcamentos/{orcamentoId}/recusar"        = ["POST"]
+    "/public/orcamentos/{orcamentoId}"         = ["GET"]
+    "/public/orcamentos/{orcamentoId}/pdf"     = ["GET"]
+    "/public/orcamentos/{orcamentoId}/aprovar" = ["POST"]
+    "/public/orcamentos/{orcamentoId}/recusar" = ["POST"]
+  }
   backend_paths = toset(keys(local.backend_methods))
   backend_routes = merge([for path, methods in local.backend_methods : {
+    for method in methods : "${method} /api${path}" => path
+  }]...)
+  billing_paths = toset(keys(local.billing_methods))
+  billing_routes = merge([for path, methods in local.billing_methods : {
+    for method in methods : "${method} /api${path}" => path
+  }]...)
+  # Somente as rotas novas do Execution. /servicos e /peca-insumo permanecem no
+  # Atendimento até o corte do catálogo (colidiriam com backend_methods).
+  execucao_methods = {
+    "/execucao/ordens-servico/{ordemServicoId}"                                        = ["GET"]
+    "/execucao/ordens-servico/{ordemServicoId}/diagnostico/laudo"                      = ["PATCH"]
+    "/execucao/ordens-servico/{ordemServicoId}/diagnostico/finalizar"                  = ["PATCH"]
+    "/execucao/ordens-servico/{ordemServicoId}/servicos/{servicoId}/itens-necessarios" = ["PATCH"]
+    "/execucao/ordens-servico/{ordemServicoId}/servicos/{servicoId}/iniciar"           = ["PATCH"]
+    "/execucao/ordens-servico/{ordemServicoId}/servicos/{servicoId}/finalizar"         = ["PATCH"]
+    "/execucao/ordens-servico/{ordemServicoId}/reparos-adicionais"                     = ["POST"]
+    "/execucao/ordens-servico/{ordemServicoId}/mecanico"                               = ["PATCH"]
+  }
+  execucao_paths = toset(keys(local.execucao_methods))
+  execucao_routes = merge([for path, methods in local.execucao_methods : {
     for method in methods : "${method} /api${path}" => path
   }]...)
   # /{asset} permite bundles com hash, mas só chega ao Nginx restritivo, nunca

@@ -34,12 +34,12 @@ function Format-AutoFlowStatusText {
             $conclusion = Format-AutoFlowOptionalValue $run.Conclusion
             [void]$lines.Add("  $($workflow.Name) | run=$($run.Id) | status=$($run.Status) | conclusion=$conclusion | branch=$($run.Branch) | commit=$($run.CommitSha)")
             [void]$lines.Add("    URL: $($run.Url)")
-            if ($run.ApprovalPending) {
-                foreach ($pending in @($run.PendingDeployments)) {
-                    [void]$lines.Add("    Aprovacao pendente confirmada pela API: environment=$($pending.Environment) | reviewers=$($pending.ReviewerCount) | current_user_can_approve=$($pending.CurrentUserCanApprove)")
+            if ($run.ApprovalPENDENTE) {
+                foreach ($PENDENTE in @($run.PENDENTEDeployments)) {
+                    [void]$lines.Add("    Aprovacao pendente confirmada pela API: environment=$($PENDENTE.Environment) | reviewers=$($PENDENTE.ReviewerCount) | current_user_can_approve=$($PENDENTE.CurrentUserCanApprove)")
                 }
             } elseif ($run.Status -eq 'waiting') {
-                [void]$lines.Add("    Status waiting; pending_deployments=$($run.PendingDeploymentsState); motivo nao inferido.")
+                [void]$lines.Add("    Status waiting; PENDENTE_deployments=$($run.PENDENTEDeploymentsState); motivo nao inferido.")
             }
             if ($run.JobsState -ne 'OK') {
                 [void]$lines.Add("    jobs: $($run.JobsState)")
@@ -111,7 +111,7 @@ function New-AutoFlowDependencyStatus {
             elseif ($run.Status -eq 'completed' -and $run.Conclusion -eq 'success') { $state = 'WORKFLOW_SUCCESS_RESOURCE_UNVERIFIED' }
             elseif ($run.Status -eq 'completed' -and $run.Conclusion -in @('failure', 'cancelled', 'skipped')) { $state = 'POTENTIAL_BLOCKER' }
             elseif ($run.Status -eq 'completed') { $state = 'COMPLETED_RESULT_UNAVAILABLE' }
-            else { $state = 'UNKNOWN' }
+            else { $state = 'DESCONHECIDO' }
         }
         [void]$result.Add([pscustomobject]@{
             Consumer = $dependency.Consumer
@@ -135,8 +135,8 @@ function New-AutoFlowRecommendations {
                 'SECRET' { [void]$recommendations.Add("Cadastrar ou revisar manualmente apenas o nome de Secret exigido em $($finding.Repository)/$($finding.Environment); a ferramenta nao le seu valor."); break }
                 default { [void]$recommendations.Add("Revisar manualmente $($finding.Code) em $($finding.Repository)/$($finding.Environment), consultando a configuracao no GitHub.") }
             }
-        } elseif ($finding.State -eq 'UNKNOWN') {
-            [void]$recommendations.Add("Conceder somente as permissoes GitHub de leitura necessarias ou repetir a consulta de $($finding.Repository)/$($finding.Environment); UNKNOWN nao significa ausente.")
+        } elseif ($finding.State -eq 'DESCONHECIDO') {
+            [void]$recommendations.Add("Conceder somente as permissoes GitHub de leitura necessarias ou repetir a consulta de $($finding.Repository)/$($finding.Environment); DESCONHECIDO nao significa ausente.")
         } elseif ($finding.State -eq 'OPERATIONAL_BLOCKED') {
             [void]$recommendations.Add("O Apply de $($finding.Repository)/$($finding.Environment) permanece bloqueado intencionalmente; mantenha TERRAFORM_APPLY_APPROVAL_CONFIGURED=false e os gates nativos da pipeline.")
         }
@@ -146,9 +146,9 @@ function New-AutoFlowRecommendations {
     }
     foreach ($repository in @($Status.Repositories)) {
         foreach ($workflow in @($repository.Workflows)) {
-            if ($workflow.LatestRun -and $workflow.LatestRun.ApprovalPending) {
-                foreach ($pending in @($workflow.LatestRun.PendingDeployments)) {
-                    [void]$recommendations.Add("Verificar manualmente o Environment $($pending.Environment) da execucao $($workflow.LatestRun.Id); nenhuma aprovacao foi enviada pelo orquestrador.")
+            if ($workflow.LatestRun -and $workflow.LatestRun.ApprovalPENDENTE) {
+                foreach ($PENDENTE in @($workflow.LatestRun.PENDENTEDeployments)) {
+                    [void]$recommendations.Add("Verificar manualmente o Environment $($PENDENTE.Environment) da execucao $($workflow.LatestRun.Id); nenhuma aprovacao foi enviada pelo orquestrador.")
                 }
             }
             if ($workflow.LatestRun -and $workflow.LatestRun.Conclusion -in @('failure', 'cancelled', 'skipped')) {
@@ -235,7 +235,7 @@ function ConvertTo-AutoFlowMarkdown {
     [void]$lines.Add('')
     [void]$lines.Add('| Repositorio | Branch | Workflow | Run | Status | Conclusion | Commit | URL |')
     [void]$lines.Add('|---|---|---|---:|---|---|---|---|')
-    $pendingApprovalRows = New-Object System.Collections.Generic.List[string]
+    $PENDENTEApprovalRows = New-Object System.Collections.Generic.List[string]
     foreach ($repository in @($Report.PipelineStatus.Repositories)) {
         foreach ($workflow in @($repository.Workflows)) {
             if ($workflow.LatestRun) {
@@ -246,9 +246,9 @@ function ConvertTo-AutoFlowMarkdown {
                     $jobConclusion = Format-AutoFlowOptionalValue $job.Conclusion
                     [void]$lines.Add("|  |  | Job: $($job.Name) | $($job.Id) | $($job.Status) | $jobConclusion |  | $($job.Url) |")
                 }
-                if ($run.ApprovalPending) {
-                    foreach ($pending in @($run.PendingDeployments)) {
-                        [void]$pendingApprovalRows.Add("| $($repository.FullName) | $($workflow.Name) | $($run.Id) | $($pending.Environment) | $($pending.ReviewerCount) | $($pending.CurrentUserCanApprove) | $($run.Url) |")
+                if ($run.ApprovalPENDENTE) {
+                    foreach ($PENDENTE in @($run.PENDENTEDeployments)) {
+                        [void]$PENDENTEApprovalRows.Add("| $($repository.FullName) | $($workflow.Name) | $($run.Id) | $($PENDENTE.Environment) | $($PENDENTE.ReviewerCount) | $($PENDENTE.CurrentUserCanApprove) | $($run.Url) |")
                     }
                 }
             } else {
@@ -261,10 +261,10 @@ function ConvertTo-AutoFlowMarkdown {
     [void]$lines.Add('')
     [void]$lines.Add('| Repositorio | Workflow | Run | Environment | Reviewers | Usuario atual pode aprovar | URL |')
     [void]$lines.Add('|---|---|---:|---|---:|---|---|')
-    if ($pendingApprovalRows.Count -gt 0) {
-        foreach ($row in $pendingApprovalRows) { [void]$lines.Add($row) }
+    if ($PENDENTEApprovalRows.Count -gt 0) {
+        foreach ($row in $PENDENTEApprovalRows) { [void]$lines.Add($row) }
     } else {
-        [void]$lines.Add('Nenhuma resposta consultada confirmou uma aprovacao pendente; estados `waiting` sem dados de pending deployments nao foram inferidos como aprovacao.')
+        [void]$lines.Add('Nenhuma resposta consultada confirmou uma aprovacao pendente; estados `waiting` sem dados de PENDENTE deployments nao foram inferidos como aprovacao.')
     }
     foreach ($errorRecord in @($Report.PipelineStatus.QueryErrors)) {
         [void]$lines.Add("- [QUERY_ERROR] $($errorRecord.Repository)/$($errorRecord.Resource): $($errorRecord.Kind) ($($errorRecord.Status))")
@@ -342,7 +342,7 @@ function Get-AutoFlowExitCode {
     )
     if ($Status -and $Status.HasQueryErrors) { return 3 }
     if ($Validation) {
-        if ($Validation.HasQueryErrors -or $Validation.HasUnknown) { return 3 }
+        if ($Validation.HasQueryErrors -or $Validation.HasDESCONHECIDO) { return 3 }
         if ($Validation.HasInconsistencies) { return 1 }
         if ($Validation.HasOperationalBlocks) { return 4 }
     }

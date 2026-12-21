@@ -23,10 +23,10 @@ O usuário autenticado no `gh` precisa ter acesso de leitura a cada um dos quatr
 
 - `Metadata: read` para identificar os repositórios.
 - `Contents: read` para consultar branches.
-- `Actions: read` para listar workflows, execuções, jobs e pending deployments.
+- `Actions: read` para listar workflows, execuções, jobs e PENDENTE deployments.
 - `Environments: read` para consultar Environment, reviewers, branch policies, Variables e nomes de Secrets.
 
-As permissões efetivamente exigidas podem variar com o tipo de credencial e as regras da organização. Um `403` é apresentado como `ACCESS_DENIED`; rate limit é `RATE_LIMIT`. Não reduza ou altere os gates para contornar falta de permissão. Um `404` no endpoint do repositório pode significar ausência ou invisibilidade de um repositório privado, portanto o orquestrador o classifica como `NOT_FOUND_OR_NOT_VISIBLE`, sem declarar que está ausente. A ausência de um Environment só é confirmada se o inventário de Environments responder validamente e não incluir o nome solicitado; um `404` direto é `UNKNOWN`.
+As permissões efetivamente exigidas podem variar com o tipo de credencial e as regras da organização. Um `403` é apresentado como `ACCESS_DENIED`; rate limit é `RATE_LIMIT`. Não reduza ou altere os gates para contornar falta de permissão. Um `404` no endpoint do repositório pode significar ausência ou invisibilidade de um repositório privado, portanto o orquestrador o classifica como `NOT_FOUND_OR_NOT_VISIBLE`, sem declarar que está ausente. A ausência de um Environment só é confirmada se o inventário de Environments responder validamente e não incluir o nome solicitado; um `404` direto é `DESCONHECIDO`.
 
 ## Como executar
 
@@ -49,7 +49,7 @@ Para o ambiente selecionado, consulta o repositório, a branch correspondente, o
 
 São exibidos ID e URL da execução, branch, SHA do commit, `status`, `conclusion` e jobs com conclusão `failure`, `cancelled` ou `skipped`. `queued`, `in_progress`, `waiting` e `completed` permanecem estados de execução distintos. `failure`, `cancelled` e `skipped` permanecem conclusões distintas. Se a API não retornar uma conclusão, o campo aparece como `not_reported`; não é inferido sucesso.
 
-Quando o run ou um job está `waiting`, o orquestrador consulta também `GET /actions/runs/{run_id}/pending_deployments`. Só declara aprovação pendente quando a API retorna um Environment pendente. O resultado inclui nome do Environment, quantidade de reviewers e o sinalizador `current_user_can_approve`; não lista identidades nem aprova. Se a API não confirmar a pendência ou estiver inacessível, `waiting` permanece distinto e o motivo não é inferido.
+Quando o run ou um job está `waiting`, o orquestrador consulta também `GET /actions/runs/{run_id}/PENDENTE_deployments`. Só declara aprovação pendente quando a API retorna um Environment pendente. O resultado inclui nome do Environment, quantidade de reviewers e o sinalizador `current_user_can_approve`; não lista identidades nem aprova. Se a API não confirmar a pendência ou estiver inacessível, `waiting` permanece distinto e o motivo não é inferido.
 
 ### `validate`
 
@@ -76,7 +76,7 @@ O mapeamento observado das seis State Keys está abaixo. Para raízes consumidor
 
 As State Keys do RDS e as referências VPC/EKS → DB e VPC/EKS → Lambda/RDS são obtidas das Variables por Environment; o contrato verifica que as referências coincidam com os produtores. Não foi identificada divergência efetiva entre a aplicação e o State Key do RDS no fluxo declarado localmente. A validação também consulta `production` ainda que o workflow de um repositório não tenha atualmente um job de Apply de produção.
 
-Não são consultados valores de Secrets. Um nome de Secret presente não prova que o valor existe, está atualizado ou é aceito pelo serviço consumidor. Para Variable ou Secrets list inacessível, o resultado é `UNKNOWN` ou `ACCESS_DENIED`, nunca ausência presumida.
+Não são consultados valores de Secrets. Um nome de Secret presente não prova que o valor existe, está atualizado ou é aceito pelo serviço consumidor. Para Variable ou Secrets list inacessível, o resultado é `DESCONHECIDO` ou `ACCESS_DENIED`, nunca ausência presumida.
 
 ### `report` e exportação local
 
@@ -114,13 +114,13 @@ O plano mostra endpoints como modelos quando seus IDs dependem das respostas fut
 | `3` | Consulta/API indisponível, falta de permissão, rate limit, timeout, resposta inválida ou informação desconhecida necessária. |
 | `4` | Bloqueio operacional deliberado: `TERRAFORM_APPLY_APPROVAL_CONFIGURED=false`; Apply segue bloqueado pelos gates do workflow. |
 
-Estados como `MISSING_ENVIRONMENT` significam ausência confirmada em inventário válido depois de identificar o repositório. `ACCESS_DENIED`, `RATE_LIMIT`, `TIMEOUT`, `API_UNAVAILABLE`, `INVALID_RESPONSE` e `UNKNOWN` não são traduzidos em configuração ausente. O resultado global dá precedência a falhas/indisponibilidades de consulta sobre inconsistências encontradas em dados parciais.
+Estados como `MISSING_ENVIRONMENT` significam ausência confirmada em inventário válido depois de identificar o repositório. `ACCESS_DENIED`, `RATE_LIMIT`, `TIMEOUT`, `API_UNAVAILABLE`, `INVALID_RESPONSE` e `DESCONHECIDO` não são traduzidos em configuração ausente. O resultado global dá precedência a falhas/indisponibilidades de consulta sobre inconsistências encontradas em dados parciais.
 
 ## Limitações da Fase 1
 
 - Nenhuma consulta à AWS, S3, Terraform State, EKS, RDS, Lambda ou API Gateway é executada.
 - Somente a execução mais recente por workflow é consultada; histórico completo, logs e artifacts não são baixados.
-- A API pode mostrar `waiting` sem dados de pending deployment; nesses casos, a aprovação não é presumida. O endpoint pode não estar acessível com a sessão atual.
+- A API pode mostrar `waiting` sem dados de PENDENTE deployment; nesses casos, a aprovação não é presumida. O endpoint pode não estar acessível com a sessão atual.
 - A configuração de proteção é observada pela API no momento da consulta. A ferramenta não testa se um usuário consegue aprovar nem substitui Required reviewers nativos.
 - Policies customizadas são consideradas isoladas quando permitem somente a branch mapeada. Para `protected_branches`, a ferramenta verifica a proteção da branch esperada e da branch mapeada ao outro Environment; branches protegidas adicionais não são inventariadas nesta fase.
 - O conteúdo retornado depende das permissões da sessão existente no GitHub CLI. Dados ocultos ou indisponíveis não recebem aprovação implícita.

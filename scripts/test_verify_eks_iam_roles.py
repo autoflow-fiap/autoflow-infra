@@ -59,7 +59,7 @@ class VerifyEksIamRolesTests(unittest.TestCase):
         with self.assertRaisesRegex(RolePreflightError, "ec2.amazonaws.com"):
             validate_trust_policy(trust(CLUSTER_SERVICE), NODE_SERVICE, "node")
 
-    def test_trust_policy_with_explicit_deny_or_unknown_condition_fails_closed(self):
+    def test_trust_policy_with_explicit_deny_or_DESCONHECIDO_condition_fails_closed(self):
         denied = trust(CLUSTER_SERVICE)
         denied["Statement"].append({
             "Effect": "Deny",
@@ -338,7 +338,7 @@ class VerifyEksIamRolesTests(unittest.TestCase):
         ]}
         self.assertEqual(role_arns_from_plan(plan), (CLUSTER_ROLE, NODE_ROLE))
 
-    def test_plan_role_extraction_rejects_missing_or_unknown_role_arns(self):
+    def test_plan_role_extraction_rejects_missing_or_DESCONHECIDO_role_arns(self):
         with self.assertRaisesRegex(RolePreflightError, "não contém roles EKS completas"):
             role_arns_from_plan({"resource_changes": []})
         plan = {"resource_changes": [

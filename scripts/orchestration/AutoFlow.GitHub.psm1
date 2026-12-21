@@ -205,9 +205,9 @@ function Get-AutoFlowStatus {
             FullName = $repository.FullName
             Environment = $Environment
             Branch = $branch
-            RepositoryState = 'UNKNOWN'
-            BranchState = 'UNKNOWN'
-            WorkflowQueryState = 'UNKNOWN'
+            RepositoryState = 'DESCONHECIDO'
+            BranchState = 'DESCONHECIDO'
+            WorkflowQueryState = 'DESCONHECIDO'
             Workflows = @()
         }
         $repoResponse = & $ApiInvoker "/repos/$($repository.FullName)"
@@ -255,7 +255,7 @@ function Get-AutoFlowStatus {
                 Id = $workflowId
                 Name = [string]$workflow.name
                 State = [string]$workflow.state
-                QueryState = 'UNKNOWN'
+                QueryState = 'DESCONHECIDO'
                 LatestRun = $null
             }
             $runEndpoint = "/repos/$($repository.FullName)/actions/workflows/$workflowId/runs?branch=$branch&per_page=1"
@@ -305,41 +305,41 @@ function Get-AutoFlowStatus {
                         Status = [string]$job.status
                         Conclusion = if (Test-AutoFlowObjectProperty $job 'conclusion') { $job.conclusion } else { $null }
                         Url = [string]$job.html_url
-                        ApprovalPending = ([string]$job.status -eq 'waiting')
+                        ApprovalPENDENTE = ([string]$job.status -eq 'waiting')
                     }
                 }
             }
-            $pendingDeploymentState = 'NOT_WAITING'
-            $pendingDeployments = @()
+            $PENDENTEDeploymentState = 'NOT_WAITING'
+            $PENDENTEDeployments = @()
             $waitingJobCount = @($jobs | Where-Object { $_.Status -eq 'waiting' }).Count
             if ([string]$run.status -eq 'waiting' -or $waitingJobCount -gt 0) {
-                $pendingResponse = & $ApiInvoker "/repos/$($repository.FullName)/actions/runs/$runId/pending_deployments"
-                if (-not $pendingResponse.Success) {
-                    $pendingDeploymentState = $pendingResponse.ErrorKind
-                    [void]$queryErrors.Add((New-AutoFlowQueryError $repository.FullName "pending_deployments:$runId" $pendingResponse))
-                } elseif ($pendingResponse.Data -isnot [System.Array]) {
-                    $pendingDeploymentState = 'INVALID_RESPONSE'
-                    [void]$queryErrors.Add((New-AutoFlowQueryError $repository.FullName "pending_deployments:$runId" (New-AutoFlowApiResult -Success $false -ErrorKind 'INVALID_RESPONSE' -Message 'Pending deployments nao e um array.')))
+                $PENDENTEResponse = & $ApiInvoker "/repos/$($repository.FullName)/actions/runs/$runId/PENDENTE_deployments"
+                if (-not $PENDENTEResponse.Success) {
+                    $PENDENTEDeploymentState = $PENDENTEResponse.ErrorKind
+                    [void]$queryErrors.Add((New-AutoFlowQueryError $repository.FullName "PENDENTE_deployments:$runId" $PENDENTEResponse))
+                } elseif ($PENDENTEResponse.Data -isnot [System.Array]) {
+                    $PENDENTEDeploymentState = 'INVALID_RESPONSE'
+                    [void]$queryErrors.Add((New-AutoFlowQueryError $repository.FullName "PENDENTE_deployments:$runId" (New-AutoFlowApiResult -Success $false -ErrorKind 'INVALID_RESPONSE' -Message 'PENDENTE deployments nao e um array.')))
                 } else {
-                    $validPendingDeployments = $true
-                    foreach ($pendingDeployment in @($pendingResponse.Data)) {
-                        if (-not (Test-AutoFlowObjectProperty $pendingDeployment 'environment') -or -not (Test-AutoFlowObjectProperty $pendingDeployment.environment 'name') -or $pendingDeployment.environment.name -isnot [string] -or -not (Test-AutoFlowObjectProperty $pendingDeployment 'reviewers') -or $pendingDeployment.reviewers -isnot [System.Array] -or -not (Test-AutoFlowObjectProperty $pendingDeployment 'current_user_can_approve') -or $pendingDeployment.current_user_can_approve -isnot [bool]) {
-                            $validPendingDeployments = $false
+                    $validPENDENTEDeployments = $true
+                    foreach ($PENDENTEDeployment in @($PENDENTEResponse.Data)) {
+                        if (-not (Test-AutoFlowObjectProperty $PENDENTEDeployment 'environment') -or -not (Test-AutoFlowObjectProperty $PENDENTEDeployment.environment 'name') -or $PENDENTEDeployment.environment.name -isnot [string] -or -not (Test-AutoFlowObjectProperty $PENDENTEDeployment 'reviewers') -or $PENDENTEDeployment.reviewers -isnot [System.Array] -or -not (Test-AutoFlowObjectProperty $PENDENTEDeployment 'current_user_can_approve') -or $PENDENTEDeployment.current_user_can_approve -isnot [bool]) {
+                            $validPENDENTEDeployments = $false
                             break
                         }
-                        $pendingDeployments += [pscustomobject]@{
-                            Environment = [string]$pendingDeployment.environment.name
-                            ReviewerCount = @($pendingDeployment.reviewers).Count
-                            CurrentUserCanApprove = [bool]$pendingDeployment.current_user_can_approve
+                        $PENDENTEDeployments += [pscustomobject]@{
+                            Environment = [string]$PENDENTEDeployment.environment.name
+                            ReviewerCount = @($PENDENTEDeployment.reviewers).Count
+                            CurrentUserCanApprove = [bool]$PENDENTEDeployment.current_user_can_approve
                         }
                     }
-                    if (-not $validPendingDeployments) {
-                        $pendingDeploymentState = 'INVALID_RESPONSE'
-                        [void]$queryErrors.Add((New-AutoFlowQueryError $repository.FullName "pending_deployments:$runId" (New-AutoFlowApiResult -Success $false -ErrorKind 'INVALID_RESPONSE' -Message 'Pending deployment sem campos obrigatorios.')))
-                    } elseif ($pendingDeployments.Count -gt 0) {
-                        $pendingDeploymentState = 'PENDING'
+                    if (-not $validPENDENTEDeployments) {
+                        $PENDENTEDeploymentState = 'INVALID_RESPONSE'
+                        [void]$queryErrors.Add((New-AutoFlowQueryError $repository.FullName "PENDENTE_deployments:$runId" (New-AutoFlowApiResult -Success $false -ErrorKind 'INVALID_RESPONSE' -Message 'PENDENTE deployment sem campos obrigatorios.')))
+                    } elseif ($PENDENTEDeployments.Count -gt 0) {
+                        $PENDENTEDeploymentState = 'PENDENTE'
                     } else {
-                        $pendingDeploymentState = 'NONE'
+                        $PENDENTEDeploymentState = 'NONE'
                     }
                 }
             }
@@ -354,9 +354,9 @@ function Get-AutoFlowStatus {
                 CreatedAt = if (Test-AutoFlowObjectProperty $run 'created_at') { $run.created_at } else { $null }
                 JobsState = $jobsState
                 Jobs = @($jobs)
-                ApprovalPending = ($pendingDeploymentState -eq 'PENDING')
-                PendingDeploymentsState = $pendingDeploymentState
-                PendingDeployments = @($pendingDeployments)
+                ApprovalPENDENTE = ($PENDENTEDeploymentState -eq 'PENDENTE')
+                PENDENTEDeploymentsState = $PENDENTEDeploymentState
+                PENDENTEDeployments = @($PENDENTEDeployments)
             }
             [void]$workflowStatuses.Add([pscustomobject]$workflowRecord)
         }

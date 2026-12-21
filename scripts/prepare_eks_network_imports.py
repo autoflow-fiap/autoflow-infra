@@ -272,7 +272,7 @@ def discover_imports(
         nat = nat_gateways[0]
         nat_id = nat.get("NatGatewayId")
         allocations = [item.get("AllocationId") for item in nat.get("NatGatewayAddresses", [])]
-        if (nat.get("VpcId") != vpc_id or nat.get("State") not in {"available", "pending"}
+        if (nat.get("VpcId") != vpc_id or nat.get("State") not in {"available", "PENDENTE"}
                 or _tag_map(nat).get("Name") != f"{project_name}-nat-gateway" or not isinstance(nat_id, str)):
             raise NetworkImportError("NAT Gateway candidato não corresponde à declaração Terraform.")
         if eips and allocations != [eips[0].get("AllocationId")]:

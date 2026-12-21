@@ -64,26 +64,26 @@ function Test-AutoFlowEnvironmentProtection {
     $rules = @()
     $reviewerListKnown = (Test-AutoFlowObjectProperty $EnvironmentData 'protection_rules') -and $EnvironmentData.protection_rules -is [System.Array]
     if (-not $reviewerListKnown) {
-        Add-AutoFlowFinding $Findings 'REQUIRED_REVIEWERS_UNKNOWN' 'UNKNOWN' $Repository $Environment 'A API nao retornou uma lista valida de protection_rules.'
+        Add-AutoFlowFinding $Findings 'REQUIRED_REVIEWERS_DESCONHECIDO' 'DESCONHECIDO' $Repository $Environment 'A API nao retornou uma lista valida de protection_rules.'
     } else {
         $rules = @($EnvironmentData.protection_rules)
     }
     $reviewerCount = 0
     foreach ($rule in $rules) {
         if (-not (Test-AutoFlowObjectProperty $rule 'type') -or $rule.type -isnot [string]) {
-            Add-AutoFlowFinding $Findings 'INVALID_PROTECTION_RULE' 'UNKNOWN' $Repository $Environment 'Uma protection rule retornada nao possui type valido.'
+            Add-AutoFlowFinding $Findings 'INVALID_PROTECTION_RULE' 'DESCONHECIDO' $Repository $Environment 'Uma protection rule retornada nao possui type valido.'
             $reviewerListKnown = $false
             continue
         }
         if ($rule.type -eq 'required_reviewers') {
             if (-not (Test-AutoFlowObjectProperty $rule 'reviewers') -or $rule.reviewers -isnot [System.Array]) {
-                Add-AutoFlowFinding $Findings 'INVALID_REVIEWER_POLICY' 'UNKNOWN' $Repository $Environment 'A API nao retornou a lista de Required reviewers.'
+                Add-AutoFlowFinding $Findings 'INVALID_REVIEWER_POLICY' 'DESCONHECIDO' $Repository $Environment 'A API nao retornou a lista de Required reviewers.'
                 $reviewerListKnown = $false
                 continue
             }
             foreach ($reviewer in @($rule.reviewers)) {
                 if (-not (Test-AutoFlowObjectProperty $reviewer 'type') -or $reviewer.type -isnot [string] -or [string]::IsNullOrWhiteSpace($reviewer.type)) {
-                    Add-AutoFlowFinding $Findings 'INVALID_REVIEWER_POLICY' 'UNKNOWN' $Repository $Environment 'Um Required reviewer retornado nao possui type valido.'
+                    Add-AutoFlowFinding $Findings 'INVALID_REVIEWER_POLICY' 'DESCONHECIDO' $Repository $Environment 'Um Required reviewer retornado nao possui type valido.'
                     $reviewerListKnown = $false
                 } else {
                     $reviewerCount++
@@ -96,7 +96,7 @@ function Test-AutoFlowEnvironmentProtection {
     }
 
     if (-not (Test-AutoFlowObjectProperty $EnvironmentData 'deployment_branch_policy')) {
-        Add-AutoFlowFinding $Findings 'BRANCH_POLICY_UNKNOWN' 'UNKNOWN' $Repository $Environment 'A API nao retornou deployment_branch_policy.'
+        Add-AutoFlowFinding $Findings 'BRANCH_POLICY_DESCONHECIDO' 'DESCONHECIDO' $Repository $Environment 'A API nao retornou deployment_branch_policy.'
         return
     }
     $policy = $EnvironmentData.deployment_branch_policy
@@ -105,7 +105,7 @@ function Test-AutoFlowEnvironmentProtection {
         return
     }
     if (-not (Test-AutoFlowObjectProperty $policy 'protected_branches') -or -not (Test-AutoFlowObjectProperty $policy 'custom_branch_policies') -or $policy.protected_branches -isnot [bool] -or $policy.custom_branch_policies -isnot [bool]) {
-        Add-AutoFlowFinding $Findings 'BRANCH_POLICY_INVALID' 'UNKNOWN' $Repository $Environment 'O conteudo de deployment_branch_policy e incompleto.'
+        Add-AutoFlowFinding $Findings 'BRANCH_POLICY_INVALID' 'DESCONHECIDO' $Repository $Environment 'O conteudo de deployment_branch_policy e incompleto.'
         return
     }
     $protectedOnly = [bool]$policy.protected_branches
@@ -120,12 +120,12 @@ function Test-AutoFlowEnvironmentProtection {
         $policies = Get-AutoFlowApiCollection -Endpoint $endpoint -CollectionName 'branch_policies' -ApiInvoker $ApiInvoker
         if (-not $policies.Success) {
             Add-AutoFlowValidationQueryError $QueryErrors $Repository 'deployment_branch_policies' $policies
-            Add-AutoFlowFinding $Findings 'BRANCH_POLICY_UNKNOWN' 'UNKNOWN' $Repository $Environment 'Nao foi possivel consultar as branch policies customizadas.'
+            Add-AutoFlowFinding $Findings 'BRANCH_POLICY_DESCONHECIDO' 'DESCONHECIDO' $Repository $Environment 'Nao foi possivel consultar as branch policies customizadas.'
             return
         }
         if (@($policies.Data | Where-Object { -not (Test-AutoFlowObjectProperty $_ 'name') -or $_.name -isnot [string] }).Count -gt 0) {
             Add-AutoFlowValidationQueryError $QueryErrors $Repository 'deployment_branch_policies' (New-AutoFlowApiResult -Success $false -ErrorKind 'INVALID_RESPONSE' -Message 'Branch policy sem nome valido.')
-            Add-AutoFlowFinding $Findings 'BRANCH_POLICY_UNKNOWN' 'UNKNOWN' $Repository $Environment 'A API retornou branch policies incompletas.'
+            Add-AutoFlowFinding $Findings 'BRANCH_POLICY_DESCONHECIDO' 'DESCONHECIDO' $Repository $Environment 'A API retornou branch policies incompletas.'
             return
         }
         $matched = @($policies.Data | Where-Object { (Test-AutoFlowObjectProperty $_ 'name') -and [string]$_.name -ceq $ExpectedBranch }).Count -gt 0
@@ -139,11 +139,11 @@ function Test-AutoFlowEnvironmentProtection {
     $branchResponse = & $ApiInvoker "/repos/$FullName/branches/$ExpectedBranch"
     if (-not $branchResponse.Success) {
         Add-AutoFlowValidationQueryError $QueryErrors $Repository "branch:$ExpectedBranch" $branchResponse
-        Add-AutoFlowFinding $Findings 'BRANCH_POLICY_UNKNOWN' 'UNKNOWN' $Repository $Environment "Nao foi possivel confirmar a existencia/protecao da branch $ExpectedBranch ($($branchResponse.ErrorKind)); 404 nao e tratado como ausencia confirmada."
+        Add-AutoFlowFinding $Findings 'BRANCH_POLICY_DESCONHECIDO' 'DESCONHECIDO' $Repository $Environment "Nao foi possivel confirmar a existencia/protecao da branch $ExpectedBranch ($($branchResponse.ErrorKind)); 404 nao e tratado como ausencia confirmada."
         return
     }
     if (-not (Test-AutoFlowObjectProperty $branchResponse.Data 'name') -or $branchResponse.Data.name -isnot [string] -or $branchResponse.Data.name -cne $ExpectedBranch -or -not (Test-AutoFlowObjectProperty $branchResponse.Data 'protected') -or $branchResponse.Data.protected -isnot [bool]) {
-        Add-AutoFlowFinding $Findings 'BRANCH_POLICY_INVALID_RESPONSE' 'UNKNOWN' $Repository $Environment 'A API retornou dados incompletos para a branch.'
+        Add-AutoFlowFinding $Findings 'BRANCH_POLICY_INVALID_RESPONSE' 'DESCONHECIDO' $Repository $Environment 'A API retornou dados incompletos para a branch.'
         return
     }
     if (-not [bool]$branchResponse.Data.protected) {
@@ -153,9 +153,9 @@ function Test-AutoFlowEnvironmentProtection {
         $otherResponse = & $ApiInvoker "/repos/$FullName/branches/$OtherEnvironmentBranch"
         if (-not $otherResponse.Success) {
             Add-AutoFlowValidationQueryError $QueryErrors $Repository "branch:$OtherEnvironmentBranch" $otherResponse
-            Add-AutoFlowFinding $Findings 'BRANCH_POLICY_ISOLATION_UNKNOWN' 'UNKNOWN' $Repository $Environment 'Nao foi possivel verificar se a policy protected_branches tambem aceita a branch do outro Environment.'
+            Add-AutoFlowFinding $Findings 'BRANCH_POLICY_ISOLATION_DESCONHECIDO' 'DESCONHECIDO' $Repository $Environment 'Nao foi possivel verificar se a policy protected_branches tambem aceita a branch do outro Environment.'
         } elseif (-not (Test-AutoFlowObjectProperty $otherResponse.Data 'protected') -or $otherResponse.Data.protected -isnot [bool] -or -not (Test-AutoFlowObjectProperty $otherResponse.Data 'name') -or $otherResponse.Data.name -isnot [string] -or $otherResponse.Data.name -cne $OtherEnvironmentBranch) {
-            Add-AutoFlowFinding $Findings 'BRANCH_POLICY_ISOLATION_UNKNOWN' 'UNKNOWN' $Repository $Environment 'A API retornou dados incompletos para a branch do outro Environment.'
+            Add-AutoFlowFinding $Findings 'BRANCH_POLICY_ISOLATION_DESCONHECIDO' 'DESCONHECIDO' $Repository $Environment 'A API retornou dados incompletos para a branch do outro Environment.'
         } elseif ([bool]$otherResponse.Data.protected) {
             Add-AutoFlowFinding $Findings 'BRANCH_POLICY_CROSSES_ENVIRONMENTS' 'INCONSISTENT' $Repository $Environment "A policy protected_branches tambem permite a branch $OtherEnvironmentBranch do outro Environment."
         }
@@ -177,9 +177,9 @@ function Get-AutoFlowEnvironmentSnapshot {
         FullName = $fullName
         Environment = $Environment
         Branch = $RepositoryConfig.Branches[$Environment]
-        State = 'UNKNOWN'
-        VariablesState = 'UNKNOWN'
-        SecretsState = 'UNKNOWN'
+        State = 'DESCONHECIDO'
+        VariablesState = 'DESCONHECIDO'
+        SecretsState = 'DESCONHECIDO'
         Variables = @{}
         SecretNames = @()
     }
@@ -188,13 +188,13 @@ function Get-AutoFlowEnvironmentSnapshot {
     if (-not $environmentResponse.Success) {
         $snapshot.State = $environmentResponse.ErrorKind
         Add-AutoFlowValidationQueryError $QueryErrors $RepositoryConfig.Name "environment:$Environment" $environmentResponse
-        Add-AutoFlowFinding $Findings 'ENVIRONMENT_UNKNOWN' 'UNKNOWN' $RepositoryConfig.Name $Environment "Nao foi possivel consultar o Environment ($($environmentResponse.ErrorKind)); ausencia so e confirmada por inventario valido."
+        Add-AutoFlowFinding $Findings 'ENVIRONMENT_DESCONHECIDO' 'DESCONHECIDO' $RepositoryConfig.Name $Environment "Nao foi possivel consultar o Environment ($($environmentResponse.ErrorKind)); ausencia so e confirmada por inventario valido."
         return [pscustomobject]$snapshot
     }
     if (-not (Test-AutoFlowObjectProperty $environmentResponse.Data 'name') -or $environmentResponse.Data.name -isnot [string] -or $environmentResponse.Data.name -cne $Environment) {
         $snapshot.State = 'INVALID_RESPONSE'
         Add-AutoFlowValidationQueryError $QueryErrors $RepositoryConfig.Name "environment:$Environment" (New-AutoFlowApiResult -Success $false -ErrorKind 'INVALID_RESPONSE' -Message 'Environment retornado nao corresponde ao solicitado.')
-        Add-AutoFlowFinding $Findings 'ENVIRONMENT_UNKNOWN' 'UNKNOWN' $RepositoryConfig.Name $Environment 'A API retornou um Environment inesperado.'
+        Add-AutoFlowFinding $Findings 'ENVIRONMENT_DESCONHECIDO' 'DESCONHECIDO' $RepositoryConfig.Name $Environment 'A API retornou um Environment inesperado.'
         return [pscustomobject]$snapshot
     }
     $snapshot.State = 'FOUND'
@@ -206,7 +206,7 @@ function Get-AutoFlowEnvironmentSnapshot {
     if (-not $variablesResponse.Success) {
         $snapshot.VariablesState = $variablesResponse.ErrorKind
         Add-AutoFlowValidationQueryError $QueryErrors $RepositoryConfig.Name "variables:$Environment" $variablesResponse
-        Add-AutoFlowFinding $Findings 'VARIABLES_UNKNOWN' 'UNKNOWN' $RepositoryConfig.Name $Environment "Nao foi possivel consultar as Variables ($($variablesResponse.ErrorKind)); nenhuma foi considerada ausente."
+        Add-AutoFlowFinding $Findings 'VARIABLES_DESCONHECIDO' 'DESCONHECIDO' $RepositoryConfig.Name $Environment "Nao foi possivel consultar as Variables ($($variablesResponse.ErrorKind)); nenhuma foi considerada ausente."
     } else {
         $variables = @{}
         $invalid = $false
@@ -220,7 +220,7 @@ function Get-AutoFlowEnvironmentSnapshot {
         if ($invalid) {
             $snapshot.VariablesState = 'INVALID_RESPONSE'
             Add-AutoFlowValidationQueryError $QueryErrors $RepositoryConfig.Name "variables:$Environment" (New-AutoFlowApiResult -Success $false -ErrorKind 'INVALID_RESPONSE' -Message 'Variable sem nome ou valor.')
-            Add-AutoFlowFinding $Findings 'VARIABLES_UNKNOWN' 'UNKNOWN' $RepositoryConfig.Name $Environment 'A API retornou Variables incompletas.'
+            Add-AutoFlowFinding $Findings 'VARIABLES_DESCONHECIDO' 'DESCONHECIDO' $RepositoryConfig.Name $Environment 'A API retornou Variables incompletas.'
         } else {
             $snapshot.VariablesState = 'OK'
             $snapshot.Variables = $variables
@@ -231,7 +231,7 @@ function Get-AutoFlowEnvironmentSnapshot {
     if (-not $secretsResponse.Success) {
         $snapshot.SecretsState = $secretsResponse.ErrorKind
         Add-AutoFlowValidationQueryError $QueryErrors $RepositoryConfig.Name "secret_names:$Environment" $secretsResponse
-        Add-AutoFlowFinding $Findings 'SECRETS_UNKNOWN' 'UNKNOWN' $RepositoryConfig.Name $Environment "Nao foi possivel consultar os nomes dos Secrets ($($secretsResponse.ErrorKind)); nenhum foi considerado ausente."
+        Add-AutoFlowFinding $Findings 'SECRETS_DESCONHECIDO' 'DESCONHECIDO' $RepositoryConfig.Name $Environment "Nao foi possivel consultar os nomes dos Secrets ($($secretsResponse.ErrorKind)); nenhum foi considerado ausente."
     } else {
         $secretNames = New-Object System.Collections.Generic.List[string]
         $invalid = $false
@@ -245,7 +245,7 @@ function Get-AutoFlowEnvironmentSnapshot {
         if ($invalid) {
             $snapshot.SecretsState = 'INVALID_RESPONSE'
             Add-AutoFlowValidationQueryError $QueryErrors $RepositoryConfig.Name "secret_names:$Environment" (New-AutoFlowApiResult -Success $false -ErrorKind 'INVALID_RESPONSE' -Message 'Secret sem nome.')
-            Add-AutoFlowFinding $Findings 'SECRETS_UNKNOWN' 'UNKNOWN' $RepositoryConfig.Name $Environment 'A API retornou nomes de Secrets incompletos.'
+            Add-AutoFlowFinding $Findings 'SECRETS_DESCONHECIDO' 'DESCONHECIDO' $RepositoryConfig.Name $Environment 'A API retornou nomes de Secrets incompletos.'
         } else {
             $snapshot.SecretsState = 'OK'
             $snapshot.SecretNames = @($secretNames.ToArray())
@@ -352,11 +352,11 @@ function Invoke-AutoFlowStateContract {
 
     $python = Get-Command python -ErrorAction SilentlyContinue
     if (-not $python) {
-        return [pscustomobject]@{ State = 'UNKNOWN'; Message = 'Python nao foi encontrado; contrato de State nao executado.' }
+        return [pscustomobject]@{ State = 'DESCONHECIDO'; Message = 'Python nao foi encontrado; contrato de State nao executado.' }
     }
     $contractPath = Join-Path (Split-Path $PSScriptRoot -Parent) 'terraform_state_contract.py'
     if (-not (Test-Path -LiteralPath $contractPath -PathType Leaf)) {
-        return [pscustomobject]@{ State = 'UNKNOWN'; Message = 'terraform_state_contract.py nao encontrado.' }
+        return [pscustomobject]@{ State = 'DESCONHECIDO'; Message = 'terraform_state_contract.py nao encontrado.' }
     }
 
     $temporaryPath = [System.IO.Path]::GetTempFileName()
@@ -376,13 +376,13 @@ function Invoke-AutoFlowStateContract {
         $process.StartInfo = $startInfo
         try {
             if (-not $process.Start()) {
-                return [pscustomobject]@{ State = 'UNKNOWN'; Message = 'Nao foi possivel iniciar o validador Python.' }
+                return [pscustomobject]@{ State = 'DESCONHECIDO'; Message = 'Nao foi possivel iniciar o validador Python.' }
             }
             $stdoutTask = $process.StandardOutput.ReadToEndAsync()
             $stderrTask = $process.StandardError.ReadToEndAsync()
             if (-not $process.WaitForExit(20000)) {
                 try { $process.Kill() } catch { }
-                return [pscustomobject]@{ State = 'UNKNOWN'; Message = 'Validador Python excedeu 20 segundos.' }
+                return [pscustomobject]@{ State = 'DESCONHECIDO'; Message = 'Validador Python excedeu 20 segundos.' }
             }
             $process.WaitForExit()
             if ($process.ExitCode -eq 0) {
@@ -402,7 +402,7 @@ function Invoke-AutoFlowStateContract {
             $process.Dispose()
         }
     } catch {
-        return [pscustomobject]@{ State = 'UNKNOWN'; Message = 'Falha local ao executar o contrato Terraform.' }
+        return [pscustomobject]@{ State = 'DESCONHECIDO'; Message = 'Falha local ao executar o contrato Terraform.' }
     } finally {
         Remove-Item -LiteralPath $temporaryPath -Force -ErrorAction SilentlyContinue
     }
@@ -424,27 +424,27 @@ function Invoke-AutoFlowValidation {
         $repoResponse = & $ApiInvoker "/repos/$($repository.FullName)"
         if (-not $repoResponse.Success) {
             if ($repoResponse.ErrorKind -eq 'NOT_FOUND') {
-                Add-AutoFlowFinding $findings 'REPOSITORY_NOT_FOUND_OR_NOT_VISIBLE' 'UNKNOWN' $repository.Name '' 'GitHub retornou 404; repositorio ausente e repositorio privado sem acesso nao podem ser distinguidos por esta resposta.'
+                Add-AutoFlowFinding $findings 'REPOSITORY_NOT_FOUND_OR_NOT_VISIBLE' 'DESCONHECIDO' $repository.Name '' 'GitHub retornou 404; repositorio ausente e repositorio privado sem acesso nao podem ser distinguidos por esta resposta.'
             } else {
                 Add-AutoFlowValidationQueryError $queryErrors $repository.Name 'repository' $repoResponse
-                Add-AutoFlowFinding $findings 'REPOSITORY_UNKNOWN' 'UNKNOWN' $repository.Name '' "Nao foi possivel consultar o repositorio ($($repoResponse.ErrorKind))."
+                Add-AutoFlowFinding $findings 'REPOSITORY_DESCONHECIDO' 'DESCONHECIDO' $repository.Name '' "Nao foi possivel consultar o repositorio ($($repoResponse.ErrorKind))."
             }
             continue
         }
         if (-not (Test-AutoFlowObjectProperty $repoResponse.Data 'full_name') -or [string]$repoResponse.Data.full_name -ine $repository.FullName) {
             Add-AutoFlowValidationQueryError $queryErrors $repository.Name 'repository' (New-AutoFlowApiResult -Success $false -ErrorKind 'INVALID_RESPONSE' -Message 'Repositorio retornado invalido.')
-            Add-AutoFlowFinding $findings 'REPOSITORY_UNKNOWN' 'UNKNOWN' $repository.Name '' 'A API retornou metadados de repositorio invalidos.'
+            Add-AutoFlowFinding $findings 'REPOSITORY_DESCONHECIDO' 'DESCONHECIDO' $repository.Name '' 'A API retornou metadados de repositorio invalidos.'
             continue
         }
         $environmentInventory = Get-AutoFlowApiCollection -Endpoint "/repos/$($repository.FullName)/environments" -CollectionName 'environments' -ApiInvoker $ApiInvoker
         if (-not $environmentInventory.Success) {
             Add-AutoFlowValidationQueryError $queryErrors $repository.Name 'environment_inventory' $environmentInventory
             foreach ($environmentName in (Get-AutoFlowEnvironmentNames)) {
-                Add-AutoFlowFinding $findings 'ENVIRONMENT_UNKNOWN' 'UNKNOWN' $repository.Name $environmentName "Nao foi possivel inventariar Environments ($($environmentInventory.ErrorKind)); nao se presume ausencia."
+                Add-AutoFlowFinding $findings 'ENVIRONMENT_DESCONHECIDO' 'DESCONHECIDO' $repository.Name $environmentName "Nao foi possivel inventariar Environments ($($environmentInventory.ErrorKind)); nao se presume ausencia."
                 $snapshots["$($repository.Name)|$environmentName"] = [pscustomobject]@{
                     Repository = $repository.Name; FullName = $repository.FullName; Environment = $environmentName
-                    Branch = $repository.Branches[$environmentName]; State = 'UNKNOWN'
-                    VariablesState = 'UNKNOWN'; SecretsState = 'UNKNOWN'; Variables = @{}; SecretNames = @()
+                    Branch = $repository.Branches[$environmentName]; State = 'DESCONHECIDO'
+                    VariablesState = 'DESCONHECIDO'; SecretsState = 'DESCONHECIDO'; Variables = @{}; SecretNames = @()
                 }
             }
             continue
@@ -461,11 +461,11 @@ function Invoke-AutoFlowValidation {
         if ($invalidEnvironmentInventory) {
             Add-AutoFlowValidationQueryError $queryErrors $repository.Name 'environment_inventory' (New-AutoFlowApiResult -Success $false -ErrorKind 'INVALID_RESPONSE' -Message 'Environment sem nome.')
             foreach ($environmentName in (Get-AutoFlowEnvironmentNames)) {
-                Add-AutoFlowFinding $findings 'ENVIRONMENT_UNKNOWN' 'UNKNOWN' $repository.Name $environmentName 'A API retornou um inventario de Environments invalido.'
+                Add-AutoFlowFinding $findings 'ENVIRONMENT_DESCONHECIDO' 'DESCONHECIDO' $repository.Name $environmentName 'A API retornou um inventario de Environments invalido.'
                 $snapshots["$($repository.Name)|$environmentName"] = [pscustomobject]@{
                     Repository = $repository.Name; FullName = $repository.FullName; Environment = $environmentName
                     Branch = $repository.Branches[$environmentName]; State = 'INVALID_RESPONSE'
-                    VariablesState = 'UNKNOWN'; SecretsState = 'UNKNOWN'; Variables = @{}; SecretNames = @()
+                    VariablesState = 'DESCONHECIDO'; SecretsState = 'DESCONHECIDO'; Variables = @{}; SecretNames = @()
                 }
             }
             continue
@@ -476,7 +476,7 @@ function Invoke-AutoFlowValidation {
                 $snapshots["$($repository.Name)|$environmentName"] = [pscustomobject]@{
                     Repository = $repository.Name; FullName = $repository.FullName; Environment = $environmentName
                     Branch = $repository.Branches[$environmentName]; State = 'MISSING'
-                    VariablesState = 'UNKNOWN'; SecretsState = 'UNKNOWN'; Variables = @{}; SecretNames = @()
+                    VariablesState = 'DESCONHECIDO'; SecretsState = 'DESCONHECIDO'; Variables = @{}; SecretNames = @()
                 }
             } else {
                 $snapshot = Get-AutoFlowEnvironmentSnapshot $repository $environmentName $ApiInvoker $findings $queryErrors
@@ -490,15 +490,15 @@ function Invoke-AutoFlowValidation {
         $contractResult = Invoke-AutoFlowStateContract $contractInput.Document
         if ($contractResult.State -eq 'INCONSISTENT') {
             Add-AutoFlowFinding $findings 'TERRAFORM_STATE_CONTRACT_INVALID' 'INCONSISTENT' 'all' '' $contractResult.Message
-        } elseif ($contractResult.State -eq 'UNKNOWN') {
-            Add-AutoFlowFinding $findings 'TERRAFORM_STATE_CONTRACT_UNKNOWN' 'UNKNOWN' 'all' '' $contractResult.Message
+        } elseif ($contractResult.State -eq 'DESCONHECIDO') {
+            Add-AutoFlowFinding $findings 'TERRAFORM_STATE_CONTRACT_DESCONHECIDO' 'DESCONHECIDO' 'all' '' $contractResult.Message
         }
     } else {
         $contractResult = [pscustomobject]@{ State = 'NOT_RUN_INCOMPLETE_INPUT'; Message = 'Contrato de State nao executado porque faltam dados consultaveis; ausencia e acesso indisponivel permanecem estados distintos.' }
     }
 
     $inconsistent = @($findings | Where-Object { $_.State -eq 'INCONSISTENT' }).Count -gt 0
-    $unknown = @($findings | Where-Object { $_.State -eq 'UNKNOWN' }).Count -gt 0
+    $DESCONHECIDO = @($findings | Where-Object { $_.State -eq 'DESCONHECIDO' }).Count -gt 0
     $operationallyBlocked = @($findings | Where-Object { $_.State -eq 'OPERATIONAL_BLOCKED' }).Count -gt 0
     return [pscustomobject]@{
         Environment = $Environment
@@ -515,7 +515,7 @@ function Invoke-AutoFlowValidation {
         Findings = @($findings.ToArray())
         QueryErrors = @($queryErrors.ToArray())
         HasInconsistencies = $inconsistent
-        HasUnknown = $unknown
+        HasDESCONHECIDO = $DESCONHECIDO
         HasOperationalBlocks = $operationallyBlocked
         HasQueryErrors = ($queryErrors.Count -gt 0)
     }

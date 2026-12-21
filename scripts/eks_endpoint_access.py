@@ -29,7 +29,7 @@ class AwsOperationError(RuntimeError):
     def __init__(self, operation, error):
         stderr = error.stderr or ""
         match = re.search(r"An error occurred \(([^)]+)\) when calling ([^:]+)", stderr)
-        self.code = match.group(1) if match else "UnknownAWSException"
+        self.code = match.group(1) if match else "DESCONHECIDOAWSException"
         self.operation = operation
         super().__init__(
             f"Falha AWS em {operation}: {self.code}; exit code {error.returncode}."

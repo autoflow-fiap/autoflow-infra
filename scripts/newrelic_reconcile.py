@@ -75,7 +75,7 @@ def configured_categories(environment: dict[str, str]) -> set[str]:
 
 
 def _read_helm_inventory(path: str | None, expected_namespace: str, remote_helm: str) -> dict[str, str] | None:
-    if remote_helm == "unknown":
+    if remote_helm == "DESCONHECIDO":
         raise ReconciliationError("Inventário Helm inconclusivo; reconciliação bloqueada.")
     if remote_helm == "absent":
         return None
@@ -356,7 +356,7 @@ def main() -> int:
     parser.add_argument("--inventory", required=True)
     parser.add_argument("--account-id", required=True)
     parser.add_argument("--environment", required=True)
-    parser.add_argument("--remote-helm", choices=("present", "absent", "unknown"), required=True)
+    parser.add_argument("--remote-helm", choices=("present", "absent", "DESCONHECIDO"), required=True)
     parser.add_argument("--helm-inventory")
     parser.add_argument("--approve", choices=("true", "false"), default="false")
     parser.add_argument("--imports-output", type=Path, required=True)

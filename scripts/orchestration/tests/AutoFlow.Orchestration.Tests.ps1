@@ -50,7 +50,7 @@ function New-StatusApiMock {
                 @{ id = 4; name = 'waiting job'; status = 'waiting'; conclusion = $null; html_url = "https://github.com/$repo/actions/runs/500/job/4" }
              ) })
         }
-        if ($Endpoint -match '/actions/runs/500/pending_deployments$') {
+        if ($Endpoint -match '/actions/runs/500/PENDENTE_deployments$') {
             return [pscustomobject]@{
                 Success = $true; StatusCode = 200; ErrorKind = ''; Message = ''; Headers = @{}
                 Data = @([pscustomobject]@{
@@ -192,7 +192,7 @@ Describe 'AutoFlow Pipeline Orchestrator' {
         $unavailable = ConvertFrom-AutoFlowGhResponse -ExitCode 1 -StandardOutput ("HTTP/2.0 503 Service Unavailable`r`n`r`n{}");
         $tooManyRequests = ConvertFrom-AutoFlowGhResponse -ExitCode 1 -StandardOutput ("HTTP/2.0 429 Too Many Requests`r`n`r`n{}")
         $success = ConvertFrom-AutoFlowGhResponse -ExitCode 0 -StandardOutput ("HTTP/2.0 200 OK`r`nContent-Type: application/json`r`n`r`n{" + '"ok":true' + '}')
-        $arrayResponse = ConvertFrom-AutoFlowGhResponse -ExitCode 0 -StandardOutput ("HTTP/2.0 200 OK`r`n`r`n[{" + '"state":"pending"' + '}]')
+        $arrayResponse = ConvertFrom-AutoFlowGhResponse -ExitCode 0 -StandardOutput ("HTTP/2.0 200 OK`r`n`r`n[{" + '"state":"PENDENTE"' + '}]')
         $emptyArrayResponse = ConvertFrom-AutoFlowGhResponse -ExitCode 0 -StandardOutput ("HTTP/2.0 200 OK`r`n`r`n[]")
         $invalid = ConvertFrom-AutoFlowGhResponse -ExitCode 0 -StandardOutput ("HTTP/2.0 200 OK`r`n`r`nnot-json")
         $access.ErrorKind | Should Be 'ACCESS_DENIED'
@@ -248,9 +248,9 @@ Describe 'AutoFlow Pipeline Orchestrator' {
         $run.Status | Should Be 'waiting'
         $run.Conclusion | Should Be $null
         $run.CommitSha | Should Be 'abcdef0123456789abcdef0123456789abcdef01'
-        $run.ApprovalPending | Should Be $true
-        $run.PendingDeployments[0].Environment | Should Be 'homolog'
-        $run.PendingDeployments[0].ReviewerCount | Should Be 1
+        $run.ApprovalPENDENTE | Should Be $true
+        $run.PENDENTEDeployments[0].Environment | Should Be 'homolog'
+        $run.PENDENTEDeployments[0].ReviewerCount | Should Be 1
         (Format-AutoFlowStatusText $status) | Should Match 'Aprovacao pendente confirmada pela API'
         @($run.Jobs | Where-Object { $_.Conclusion -eq 'failure' }).Count | Should Be 1
         @($run.Jobs | Where-Object { $_.Conclusion -eq 'cancelled' }).Count | Should Be 1
@@ -313,7 +313,7 @@ Describe 'AutoFlow Pipeline Orchestrator' {
         @($validation.Findings | Where-Object { $_.Code -eq 'APPLY_APPROVAL_DISABLED' -and $_.State -eq 'OPERATIONAL_BLOCKED' }).Count | Should Be 8
         @($validation.Findings | Where-Object { $_.Code -eq 'APPROVAL_MARKER_INVALID' }).Count | Should Be 0
         $validation.HasInconsistencies | Should Be $false
-        $validation.HasUnknown | Should Be $false
+        $validation.HasDESCONHECIDO | Should Be $false
         (Get-AutoFlowExitCode -Action validate -Validation $validation) | Should Be 4
 
         $transport = New-ValidationApiMock
@@ -337,7 +337,7 @@ Describe 'AutoFlow Pipeline Orchestrator' {
         }.GetNewClosure()
         $validation = Invoke-AutoFlowValidation -Environment homolog -ApiInvoker $transport
         @($validation.Findings | Where-Object { $_.Code -eq 'MISSING_ENVIRONMENT' }).Count | Should Be 0
-        @($validation.Findings | Where-Object { $_.Code -eq 'ENVIRONMENT_UNKNOWN' -and $_.State -eq 'UNKNOWN' }).Count | Should Be 8
+        @($validation.Findings | Where-Object { $_.Code -eq 'ENVIRONMENT_DESCONHECIDO' -and $_.State -eq 'DESCONHECIDO' }).Count | Should Be 8
         @($validation.QueryErrors | Where-Object { $_.Kind -eq 'ACCESS_DENIED' }).Count | Should Be 1
     }
 
@@ -358,7 +358,7 @@ Describe 'AutoFlow Pipeline Orchestrator' {
         }.GetNewClosure()
         $validation = Invoke-AutoFlowValidation -Environment homolog -ApiInvoker $transport
         @($validation.Findings | Where-Object { $_.Code -eq 'MISSING_ENVIRONMENT' }).Count | Should Be 8
-        @($validation.Findings | Where-Object { $_.Code -eq 'ENVIRONMENT_UNKNOWN' }).Count | Should Be 0
+        @($validation.Findings | Where-Object { $_.Code -eq 'ENVIRONMENT_DESCONHECIDO' }).Count | Should Be 0
         $validation.HasQueryErrors | Should Be $false
     }
 
@@ -374,15 +374,15 @@ Describe 'AutoFlow Pipeline Orchestrator' {
     It 'returns stable process exit codes for success, inconsistency and query errors' {
         $cleanStatus = [pscustomobject]@{ HasQueryErrors = $false }
         $failedStatus = [pscustomobject]@{ HasQueryErrors = $true }
-        $cleanValidation = [pscustomobject]@{ HasQueryErrors = $false; HasUnknown = $false; HasInconsistencies = $false; HasOperationalBlocks = $false }
-        $invalidValidation = [pscustomobject]@{ HasQueryErrors = $false; HasUnknown = $false; HasInconsistencies = $true; HasOperationalBlocks = $false }
-        $unknownValidation = [pscustomobject]@{ HasQueryErrors = $false; HasUnknown = $true; HasInconsistencies = $false; HasOperationalBlocks = $false }
-        $blockedValidation = [pscustomobject]@{ HasQueryErrors = $false; HasUnknown = $false; HasInconsistencies = $false; HasOperationalBlocks = $true }
+        $cleanValidation = [pscustomobject]@{ HasQueryErrors = $false; HasDESCONHECIDO = $false; HasInconsistencies = $false; HasOperationalBlocks = $false }
+        $invalidValidation = [pscustomobject]@{ HasQueryErrors = $false; HasDESCONHECIDO = $false; HasInconsistencies = $true; HasOperationalBlocks = $false }
+        $DESCONHECIDOValidation = [pscustomobject]@{ HasQueryErrors = $false; HasDESCONHECIDO = $true; HasInconsistencies = $false; HasOperationalBlocks = $false }
+        $blockedValidation = [pscustomobject]@{ HasQueryErrors = $false; HasDESCONHECIDO = $false; HasInconsistencies = $false; HasOperationalBlocks = $true }
         (Get-AutoFlowExitCode -Action status -Status $cleanStatus) | Should Be 0
         (Get-AutoFlowExitCode -Action status -Status $failedStatus) | Should Be 3
         (Get-AutoFlowExitCode -Action validate -Validation $cleanValidation) | Should Be 0
         (Get-AutoFlowExitCode -Action validate -Validation $invalidValidation) | Should Be 1
-        (Get-AutoFlowExitCode -Action validate -Validation $unknownValidation) | Should Be 3
+        (Get-AutoFlowExitCode -Action validate -Validation $DESCONHECIDOValidation) | Should Be 3
         (Get-AutoFlowExitCode -Action validate -Validation $blockedValidation) | Should Be 4
     }
 
@@ -390,9 +390,9 @@ Describe 'AutoFlow Pipeline Orchestrator' {
         $run = [pscustomobject]@{
             Id = 7; Url = 'https://github.com/autoflow-fiap/autoflow-infra/actions/runs/7'
             Status = 'completed'; Conclusion = 'success'; Branch = 'develop'; CommitSha = '0123456789abcdef'
-            CreatedAt = '2026-10-30T12:00:00Z'; JobsState = 'OK'; ApprovalPending = $true
-            PendingDeploymentsState = 'PENDING'
-            PendingDeployments = @([pscustomobject]@{ Environment = 'homolog'; ReviewerCount = 2; CurrentUserCanApprove = $true })
+            CreatedAt = '2026-10-30T12:00:00Z'; JobsState = 'OK'; ApprovalPENDENTE = $true
+            PENDENTEDeploymentsState = 'PENDENTE'
+            PENDENTEDeployments = @([pscustomobject]@{ Environment = 'homolog'; ReviewerCount = 2; CurrentUserCanApprove = $true })
             Jobs = @();
         }
         $status = [pscustomobject]@{
@@ -409,7 +409,7 @@ Describe 'AutoFlow Pipeline Orchestrator' {
         }
         $validation = [pscustomobject]@{
             Environment = 'homolog'; EnvironmentsChecked = @('homolog', 'production'); HasQueryErrors = $false
-            HasUnknown = $false; HasInconsistencies = $false; QueryErrors = @(); Findings = @()
+            HasDESCONHECIDO = $false; HasInconsistencies = $false; QueryErrors = @(); Findings = @()
             StateContract = [pscustomobject]@{ State = 'VALID'; Message = 'synthetic' }
             Repositories = @([pscustomobject]@{ Name = 'autoflow-infra'; FullName = 'autoflow-fiap/autoflow-infra'; Environments = @($snapshot) })
         }

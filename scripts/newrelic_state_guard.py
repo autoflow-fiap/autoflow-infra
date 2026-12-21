@@ -258,7 +258,7 @@ def check_states(
         raise StateGuardError("Ownership New Relic duplicado entre states; migração manual necessária.")
     if old:
         raise StateGuardError("State legado ainda contém recursos New Relic; bloqueado até migração autorizada.")
-    if remote_helm == "unknown" or remote_account == "unknown":
+    if remote_helm == "DESCONHECIDO" or remote_account == "DESCONHECIDO":
         raise StateGuardError("Inventário remoto inconclusivo; operação bloqueada por segurança.")
     new_has_helm = any("helm_release.newrelic_kubernetes" in address for address in new)
     if remote_helm == "present" and not new_has_helm:
@@ -303,7 +303,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--old-state")
     parser.add_argument("--new-state")
-    parser.add_argument("--remote-helm", choices=("present", "absent", "unknown"))
+    parser.add_argument("--remote-helm", choices=("present", "absent", "DESCONHECIDO"))
     parser.add_argument("--remote-account")
     parser.add_argument("--allow-reconciliation", choices=("true", "false"), default="false")
     parser.add_argument("--legacy-only", action="store_true")
