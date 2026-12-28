@@ -40,7 +40,7 @@ O diagrama C4, a sequência detalhada de login e as rotas de navegação são ma
 flowchart LR
   Browser[Navegador] -->|HTTPS| API[HTTP API v2]
   API -->|POST /auth/login / AWS_PROXY v2| Lambda[Lambda de autenticação]
-  Lambda -->|PostgreSQL| RDS[(RDS privado)]
+  Lambda -->|consulta por chave HMAC| Credenciais[(DynamoDB de credenciais)]
   API -->|HTTP_PROXY / VPC Link v2| ALB[ALB interno]
   ALB -->|NodePort 30080| FE[Nginx / Angular no EKS]
   ALB -->|NodePort 30081| BE[Spring Boot no EKS]
@@ -50,17 +50,17 @@ flowchart LR
 | Componente | Responsabilidade |
 |---|---|
 | API Gateway HTTP API | Endpoint HTTPS, roteamento explícito, CORS, throttling e access log de metadados. Stage `$default` com `auto_deploy=true`. |
-| Lambda | Receber login CPF/CNPJ e senha, autenticar contra RDS e emitir JWT HS256. |
+| Lambda | Receber login CPF/CNPJ e senha, consultar credenciais no DynamoDB por chave HMAC e emitir JWT HS256. |
 | VPC Link v2 | Conectar integrações HTTP privadas às subnets/SG do ALB interno. |
 | ALB interno | Listeners HTTP 8080 (frontend) e 8081 (backend), target groups `instance` e health checks para `/` e `/actuator/health/readiness`. |
 | Services de gateway no EKS | NodePorts `30080` (Nginx/Angular) e `30081` (Spring Boot); os pods também têm Services `ClusterIP`. |
 | Backend | Validar JWT e expiração, carregar perfil/estado atual e aplicar autorização Spring/domínio. |
-| RDS PostgreSQL | Persistência compartilhada para autenticação Lambda e aplicação, sem endpoint público declarado. |
+| RDS PostgreSQL | Persistência relacional usada pelo backend, sem endpoint público declarado. A consulta de credenciais da Lambda ocorre no DynamoDB. |
 
 ### Contratos e execução
 
 1. Frontend chama `POST /auth/login` com `{ "cpf_cnpj": "…", "senha": "…" }`; a API invoca a Lambda no formato proxy 2.0. A permissão `lambda:InvokeFunction` restringe principal API Gateway, conta esperada e ARN da rota do stage `$default`.
-2. Lambda valida credenciais/estado aplicável no banco e retorna token JWT HS256. O segredo deve corresponder ao do backend, mas não é incluído nos documentos ou logs.
+2. Lambda consulta a credencial no DynamoDB pela chave HMAC do CPF/CNPJ, confere BCrypt e status `ACTIVE`, e retorna token JWT HS256. O segredo deve corresponder ao do backend, mas não é incluído nos documentos ou logs.
 3. O frontend envia Bearer JWT pelas rotas de negócio. O Gateway encaminha a rota cadastrada por `HTTP_PROXY` e VPC Link ao listener backend. A aplicação valida o token e consulta o usuário/perfil/estado; o Gateway não é authorizer JWT.
 4. Assets e rotas do Angular seguem ao listener frontend/NodePort 30080. A tabela de rotas é declarativa em `routes.tf`; não existe rota `$default`, `ANY` ou proxy catch-all para API.
 

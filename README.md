@@ -5,6 +5,8 @@ gateway encaminha o login à Lambda e o tráfego da aplicação a um ALB interno
 
 ## Responsabilidade e arquitetura
 
+As [regras funcionais oficiais da Fase 4](https://github.com/autoflow-fiap/autoflow/blob/develop/docs/requisitos-funcionais-fase-4.md) registram o reaproveitamento da infraestrutura da Fase 3 onde compatível. A [ADR-009](https://github.com/autoflow-fiap/autoflow/blob/develop/docs/adr/ADR-009-persistencia-integracao-pagamento.md) mantém as tecnologias condicionadas à validação posterior. Esta documentação descreve configuração versionada; não confirma recursos AWS ativos nem autorização de provisionamento ou deploy.
+
 | Root Terraform | Responsabilidade | Dependências principais |
 |---|---|---|
 | `infra/` | VPC, subnets, Security Groups, EKS e node group | Bootstrap do bucket de State |
@@ -16,11 +18,19 @@ Os outros repositórios provisionam o RDS (`autoflow-db`), a função (`autoflow
 e na [coleção Postman de autenticação](https://github.com/autoflow-fiap/autoflow/blob/develop/backend/postman/autoflow-serverless-auth.postman_collection.json);
 o modelo relacional está no [diagrama ER](https://github.com/autoflow-fiap/autoflow-db/blob/develop/docs/diagrama-er.md).
 
+### Limites da Fase 4
+
+Os repositórios de aplicação existentes são [autoflow](https://github.com/autoflow-fiap/autoflow) (frontend Angular e monólito Fase 3 mantido durante a transição), [Atendimento/OS](https://github.com/autoflow-fiap/autoflow-ordemservico), [Billing](https://github.com/autoflow-fiap/autoflow-billing), [Execution](https://github.com/autoflow-fiap/autoflow-execucao) e [autoflow-lambda](https://github.com/autoflow-fiap/autoflow-lambda). Eles mantêm código da aplicação, contratos, modelos/migrations, adapters, testes, Dockerfiles e Compose local. Este repositório é a plataforma compartilhada de implantação e operação, incluindo a configuração Terraform da plataforma, EKS, API Gateway, IAM, quality gates e operação da observabilidade, em colaboração com os repositórios de aplicação. [`autoflow-db`](https://github.com/autoflow-fiap/autoflow-db) mantém infraestrutura de persistência; a divisão específica de ownership dos recursos F4 continua a ser delimitada durante a implementação.
+
+A fundação local reportada como preparada, ainda não publicada e em validação complementar, usa PostgreSQL 16 separado para Atendimento e Billing, ExtendDB 1.0.0 como emulador compatível com DynamoDB e ElasticMQ 1.7.1 como emulador SQS. São dependências locais; não equivalem integralmente aos serviços AWS gerenciados e não comprovam implantação. DynamoDB e SQS seguem preferências de implantação condicionadas; MongoDB e RabbitMQ permanecem contingências.
+
+O diagrama abaixo e os roots descritos nesta página documentam a configuração da baseline da Fase 3, não a topologia implantada da Fase 4.
+
 ```mermaid
 flowchart LR
   Browser[Navegador] -->|HTTPS| API[API Gateway HTTP API v2]
   API -->|POST /auth/login — AWS_PROXY| Lambda[Lambda de autenticação]
-  Lambda --> RDS[(RDS PostgreSQL)]
+  Lambda -->|consulta por HMAC| Credenciais[(DynamoDB de credenciais)]
   API -->|HTTP_PROXY — VPC Link| ALB[ALB interno]
   ALB --> EKS[EKS: Nginx/Angular e Spring Boot]
   EKS --> RDS
@@ -53,7 +63,7 @@ a [RFC-002 — New Relic](docs/newrelic/rfc-002-new-relic-observabilidade.md) e 
 CI e Terraform Plan validam código e mudanças propostas; somente Apply provisiona ou atualiza recursos AWS. Consulte
 [início automático do CD](docs/ci-cd-automatico.md) e o [catálogo de Variables e Secrets](docs/variables-and-secrets.md).
 
-## Ordem de provisionamento
+## Ordem de provisionamento declarada da Fase 3
 
 Para cada ambiente, respeite as dependências nesta ordem:
 
